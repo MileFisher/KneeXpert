@@ -49,6 +49,14 @@ __pycache__/
 data/samples/*
 !data/samples/
 !data/samples/.gitkeep
+!data/samples/xray/
+!data/samples/xray/.gitkeep
+!data/samples/mri/
+!data/samples/mri/.gitkeep
+data/samples/xray/*
+!data/samples/xray/.gitkeep
+data/samples/mri/*
+!data/samples/mri/.gitkeep
 
 # Notebook outputs
 .ipynb_checkpoints/

@@ -12,6 +12,7 @@ import PatientsPage from "./pages/PatientsPage";
 import DiagnosticsPage from "./pages/DiagnosticsPage";
 import ReportsHubPage from "./pages/ReportsHubPage";
 import ReportDetailPage from "./pages/ReportDetailPage";
+import NotificationsPage from "./pages/NotificationsPage";
 import SettingsPage from "./pages/SettingsPage";
 import ProfilePage from "./pages/ProfilePage";
 import LoginPage from "./pages/LoginPage";
@@ -56,6 +57,7 @@ const App = () => (
               <Route path="/diagnostics" element={<DiagnosticsPage />} />
               <Route path="/reports" element={<ReportsHubPage />} />
               <Route path="/reports/:patientId" element={<ReportDetailPage />} />
+              <Route path="/notifications" element={<NotificationsPage />} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/profile" element={<ProfilePage />} />
             </Route>

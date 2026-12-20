@@ -16,6 +16,7 @@ function hydrateFromMock(stored: Patient[]): Patient[] {
       ...p,
       scans: p.scans?.length ? p.scans : seed.scans,
       timeline: p.timeline?.length ? p.timeline : seed.timeline,
+      report: p.report?.findings?.length ? p.report : (seed.report ?? p.report),
     };
   });
 }

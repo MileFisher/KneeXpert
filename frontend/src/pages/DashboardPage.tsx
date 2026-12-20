@@ -1,15 +1,14 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { Search, Plus, TrendingUp, Users, Clock, AlertTriangle, ArrowUpRight, ArrowDownRight, Scan, FileText } from "lucide-react";
-import { Patient } from "@/data/patients";
 import { usePatients } from "@/context/PatientContext";
 import { StatusBadge } from "@/components/StatusBadge";
 import { GradeBadge } from "@/components/GradeBadge";
 import { ConfidenceGauge } from "@/components/ConfidenceGauge";
 import { PatientDetailPanel } from "@/components/PatientDetailPanel";
 import { AddPatientDialog } from "@/components/AddPatientDialog";
+import { computeDashboardMetrics } from "@/lib/dashboardMetrics";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, AreaChart, Area, CartesianGrid, LineChart, Line } from "recharts";
-import { useNavigate } from "react-router-dom";
 
 const anim = {
   hidden: { opacity: 0, y: 6 },
@@ -17,49 +16,31 @@ const anim = {
 };
 const item = { hidden: { opacity: 0, y: 4 }, visible: { opacity: 1, y: 0 } };
 
-const gradeDistribution = [
-  { grade: "G0", count: 12, color: "hsl(215, 16%, 80%)" },
-  { grade: "G1", count: 28, color: "hsl(217, 91%, 80%)" },
-  { grade: "G2", count: 35, color: "hsl(217, 91%, 65%)" },
-  { grade: "G3", count: 32, color: "hsl(217, 91%, 50%)" },
-  { grade: "G4", count: 20, color: "hsl(217, 91%, 35%)" },
-];
-
-const weeklyTrend = [
-  { day: "Mon", scans: 12, confirmed: 9 },
-  { day: "Tue", scans: 18, confirmed: 14 },
-  { day: "Wed", scans: 15, confirmed: 12 },
-  { day: "Thu", scans: 22, confirmed: 18 },
-  { day: "Fri", scans: 19, confirmed: 15 },
-  { day: "Sat", scans: 8, confirmed: 6 },
-  { day: "Sun", scans: 5, confirmed: 4 },
-];
-
-const confidenceTrend = [
-  { month: "Oct", avg: 87.2 },
-  { month: "Nov", avg: 88.5 },
-  { month: "Dec", avg: 89.1 },
-  { month: "Jan", avg: 90.3 },
-  { month: "Feb", avg: 91.0 },
-  { month: "Mar", avg: 91.4 },
-];
-
-const stats = [
-  { label: "Total Patients", value: "127", icon: Users, trend: "+12", up: true },
-  { label: "Pending", value: "8", icon: Clock, trend: "3 urgent", up: false },
-  { label: "Avg Confidence", value: "91.4%", icon: TrendingUp, trend: "+2.1%", up: true },
-  { label: "Flagged", value: "4", icon: AlertTriangle, trend: "2 new", up: false },
-  { label: "Scans/Week", value: "99", icon: Scan, trend: "+15%", up: true },
-  { label: "Reports", value: "43", icon: FileText, trend: "+8", up: true },
-];
-
 export default function DashboardPage() {
-  const { patients } = usePatients();
+  const { patients, addPatient } = usePatients();
   const [search, setSearch] = useState("");
-  const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
+  const [selectedPatientId, setSelectedPatientId] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [showAddPatient, setShowAddPatient] = useState(false);
-  const navigate = useNavigate();
+
+  const { stats: m, gradeDistribution, weeklyTrend, confidenceTrend } = useMemo(
+    () => computeDashboardMetrics(patients),
+    [patients],
+  );
+
+  const stats = [
+    { label: "Total Patients", value: String(m.totalPatients), icon: Users, trend: `+${m.recentPatients7d} 7d`, up: true },
+    { label: "Pending", value: String(m.pendingCount), icon: Clock, trend: `${m.urgentPendingCount} high pain`, up: m.urgentPendingCount === 0 },
+    { label: "Avg Confidence", value: m.avgConfidence !== null ? `${m.avgConfidence}%` : "—", icon: TrendingUp, trend: `${m.totalScans} scans`, up: true },
+    { label: "Flagged", value: String(m.flaggedCount), icon: AlertTriangle, trend: m.flaggedCount > 0 ? "Review" : "Clear", up: m.flaggedCount === 0 },
+    { label: "Scans/Week", value: String(m.scansThisWeek), icon: Scan, trend: "last 7d", up: true },
+    { label: "Reports", value: String(m.confirmedReports), icon: FileText, trend: "confirmed", up: true },
+  ];
+
+  const selectedPatient = useMemo(
+    () => (selectedPatientId ? patients.find((p) => p.id === selectedPatientId) ?? null : null),
+    [patients, selectedPatientId],
+  );
 
   const filtered = patients.filter((p) => {
     const s = search.toLowerCase();
@@ -67,6 +48,10 @@ export default function DashboardPage() {
     const matchStatus = statusFilter === "all" || p.status === statusFilter;
     return matchSearch && matchStatus;
   });
+
+  const confValues = confidenceTrend.map(c => c.avg).filter(v => v > 0);
+  const yMin = confValues.length ? Math.max(0, Math.floor((Math.min(...confValues) - 4) / 5) * 5) : 70;
+  const yMax = confValues.length ? Math.min(100, Math.ceil((Math.max(...confValues) + 2) / 5) * 5) : 100;
 
   return (
     <div className="flex min-h-screen">
@@ -114,7 +99,7 @@ export default function DashboardPage() {
               <ResponsiveContainer width="100%" height={170}>
                 <BarChart data={gradeDistribution} barCategoryGap="20%">
                   <XAxis dataKey="grade" tick={{ fontSize: 10 }} tickLine={false} axisLine={false} />
-                  <YAxis tick={{ fontSize: 10 }} tickLine={false} axisLine={false} width={25} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 10 }} tickLine={false} axisLine={false} width={25} />
                   <Tooltip contentStyle={{ fontSize: 11, borderRadius: 8, border: "1px solid hsl(220, 13%, 91%)" }} />
                   <Bar dataKey="count" radius={[4, 4, 0, 0]}>
                     {gradeDistribution.map((e, i) => <Cell key={i} fill={e.color} />)}
@@ -135,10 +120,10 @@ export default function DashboardPage() {
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="hsl(220, 13%, 91%)" />
                   <XAxis dataKey="day" tick={{ fontSize: 10 }} tickLine={false} axisLine={false} />
-                  <YAxis tick={{ fontSize: 10 }} tickLine={false} axisLine={false} width={25} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 10 }} tickLine={false} axisLine={false} width={25} />
                   <Tooltip contentStyle={{ fontSize: 11, borderRadius: 8 }} />
-                  <Area type="monotone" dataKey="scans" stroke="hsl(217, 91%, 60%)" fill="url(#scanG)" strokeWidth={2} />
-                  <Area type="monotone" dataKey="confirmed" stroke="hsl(160, 84%, 39%)" fill="transparent" strokeWidth={2} strokeDasharray="4 4" />
+                  <Area type="monotone" dataKey="scans" name="Activity" stroke="hsl(217, 91%, 60%)" fill="url(#scanG)" strokeWidth={2} />
+                  <Area type="monotone" dataKey="confirmed" name="Confirmed" stroke="hsl(160, 84%, 39%)" fill="transparent" strokeWidth={2} strokeDasharray="4 4" />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
@@ -149,7 +134,7 @@ export default function DashboardPage() {
                 <LineChart data={confidenceTrend}>
                   <CartesianGrid strokeDasharray="3 3" stroke="hsl(220, 13%, 91%)" />
                   <XAxis dataKey="month" tick={{ fontSize: 10 }} tickLine={false} axisLine={false} />
-                  <YAxis domain={[85, 95]} tick={{ fontSize: 10 }} tickLine={false} axisLine={false} width={30} />
+                  <YAxis domain={[yMin, yMax]} tick={{ fontSize: 10 }} tickLine={false} axisLine={false} width={30} />
                   <Tooltip contentStyle={{ fontSize: 11, borderRadius: 8 }} formatter={(v: number) => [`${v}%`, "Confidence"]} />
                   <Line type="monotone" dataKey="avg" stroke="hsl(217, 91%, 60%)" strokeWidth={2.5} dot={{ r: 3, fill: "hsl(217, 91%, 60%)" }} />
                 </LineChart>
@@ -157,7 +142,7 @@ export default function DashboardPage() {
             </div>
           </motion.div>
 
-          {/* Patient Table — full width without activity sidebar */}
+          {/* Patient Table */}
           <motion.div variants={item}>
             <div className="card-clinical !p-0 overflow-hidden">
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 p-4 border-b">
@@ -201,7 +186,7 @@ export default function DashboardPage() {
                     {filtered.map((patient) => (
                       <tr
                         key={patient.id}
-                        onClick={() => setSelectedPatient(patient)}
+                        onClick={() => setSelectedPatientId(patient.id)}
                         className={`border-b last:border-0 cursor-pointer transition-colors hover:bg-muted/50 ${
                           selectedPatient?.id === patient.id ? "bg-primary/5" : ""
                         }`}
@@ -213,8 +198,8 @@ export default function DashboardPage() {
                           </div>
                         </td>
                         <td className="px-4 py-3 text-sm text-muted-foreground">{patient.age}</td>
-                        <td className="px-4 py-3"><GradeBadge grade={patient.grade} /></td>
-                        <td className="px-4 py-3"><ConfidenceGauge value={patient.aiConfidence} /></td>
+                        <td className="px-4 py-3"><GradeBadge grade={patient.report?.finalGrade ?? patient.grade} /></td>
+                        <td className="px-4 py-3"><ConfidenceGauge value={patient.report?.aiConfidence ?? patient.aiConfidence} /></td>
                         <td className="px-4 py-3"><StatusBadge status={patient.status} /></td>
                         <td className="px-4 py-3 text-sm text-muted-foreground">{patient.lastVisit}</td>
                       </tr>
@@ -227,8 +212,8 @@ export default function DashboardPage() {
         </motion.div>
       </div>
 
-      {selectedPatient && <PatientDetailPanel patient={selectedPatient} onClose={() => setSelectedPatient(null)} />}
-      <AddPatientDialog open={showAddPatient} onClose={() => setShowAddPatient(false)} />
+      {selectedPatient && <PatientDetailPanel patient={selectedPatient} onClose={() => setSelectedPatientId(null)} />}
+      <AddPatientDialog open={showAddPatient} onClose={() => setShowAddPatient(false)} onAddPatient={addPatient} />
     </div>
   );
 }

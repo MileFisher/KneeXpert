@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
-  LayoutDashboard, Users, Scan, FileText, Settings, Activity, User, LogOut,
+  LayoutDashboard, Users, Scan, FileText, Settings, Bell, LogOut,
   PanelLeftClose, PanelLeft
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { motion } from "framer-motion";
-import { NotificationCenter } from "./NotificationCenter";
+import { usePatients } from "@/context/PatientContext";
+import { useNotifications } from "@/lib/notifications";
 
 const navItems = [
   { icon: LayoutDashboard, label: "Dashboard", path: "/" },
@@ -19,6 +20,9 @@ const navItems = [
 function SidebarContent({ collapsed, onNavigate, onToggle }: { collapsed: boolean; onNavigate?: () => void; onToggle?: () => void }) {
   const location = useLocation();
   const navigate = useNavigate();
+  const { patients } = usePatients();
+  const { unreadCount } = useNotifications(patients);
+  const isNotificationsActive = location.pathname.startsWith("/notifications");
 
   return (
     <div className="flex flex-col h-full">
@@ -92,7 +96,31 @@ function SidebarContent({ collapsed, onNavigate, onToggle }: { collapsed: boolea
 
       {/* Notifications */}
       <div className="px-2 pb-1 flex-shrink-0">
-        <NotificationCenter collapsed={collapsed} />
+        <NavLink
+          to="/notifications"
+          onClick={onNavigate}
+          title={collapsed ? "Notifications" : undefined}
+          className={cn(
+            "flex items-center gap-3 rounded-lg text-sm transition-colors duration-150 w-full",
+            collapsed ? "justify-center px-2 py-2.5" : "px-3 py-2",
+            isNotificationsActive
+              ? "bg-sidebar-accent text-sidebar-accent-foreground font-semibold"
+              : "text-sidebar-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground"
+          )}
+        >
+          <div className="relative flex-shrink-0">
+            <Bell className="w-4 h-4" />
+            {unreadCount > 0 && collapsed && (
+              <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-destructive border-2 border-sidebar" />
+            )}
+          </div>
+          {!collapsed && <span className="whitespace-nowrap">Notifications</span>}
+          {!collapsed && unreadCount > 0 && (
+            <span className="ml-auto text-[10px] font-medium bg-destructive text-destructive-foreground px-1.5 py-0.5 rounded-full">
+              {unreadCount}
+            </span>
+          )}
+        </NavLink>
       </div>
 
       {/* User section */}

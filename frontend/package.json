@@ -10,7 +10,8 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "seed:mock-data": "node scripts/generate-mock-patients.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",

@@ -84,6 +84,14 @@ backend/rag/trulens/
 backend/data/samples/*
 !backend/data/samples/
 !backend/data/samples/.gitkeep
+!backend/data/samples/xray/
+!backend/data/samples/xray/.gitkeep
+!backend/data/samples/mri/
+!backend/data/samples/mri/.gitkeep
+backend/data/samples/xray/*
+!backend/data/samples/xray/.gitkeep
+backend/data/samples/mri/*
+!backend/data/samples/mri/.gitkeep
 
 # === Large archives & model bundles (kept out of git) ===
 *.zip

@@ -7,7 +7,8 @@ import torch
 import torch.nn.functional as F
 from monai.networks.nets import SwinUNETR
 
-from mri.config import MACS_CHECKPOINT, MACS_IMG_SIZE
+from mri.config import MACS_CHECKPOINT, MACS_IMG_SIZE, WEIGHTS_DIR
+from shared.model_store import resolve_model_path
 
 
 class MACSNet:
@@ -26,16 +27,15 @@ class MACSNet:
     def load(self) -> None:
         if self._loaded:
             return
-        if not MACS_CHECKPOINT.exists():
-            raise FileNotFoundError(f"MACS checkpoint not found: {MACS_CHECKPOINT}")
-        ckpt = torch.load(MACS_CHECKPOINT, map_location=self.device, weights_only=False)
+        ckpt_path = resolve_model_path("mri", MACS_CHECKPOINT.name, WEIGHTS_DIR)
+        ckpt = torch.load(ckpt_path, map_location=self.device, weights_only=False)
         state = ckpt["model_state_dict"] if isinstance(ckpt, dict) and "model_state_dict" in ckpt else ckpt
         self.model.load_state_dict(state)
         self.model.eval()
         for p in self.model.parameters():
             p.requires_grad = False
         self._loaded = True
-        print(f"[mri] MACS-Net loaded from {MACS_CHECKPOINT.name}")
+        print(f"[mri] MACS-Net loaded from {ckpt_path.name}")
 
     @torch.no_grad()
     def clean_slice(self, slice_np: np.ndarray) -> np.ndarray:

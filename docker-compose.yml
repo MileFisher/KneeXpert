@@ -1,7 +1,38 @@
 services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: kneexpert-ollama
+    volumes:
+      - ollama_data:/root/.ollama
+    restart: unless-stopped
+
+  ollama-init:
+    image: ollama/ollama:latest
+    container_name: kneexpert-ollama-init
+    depends_on:
+      - ollama
+    environment:
+      - OLLAMA_HOST=http://ollama:11434
+    volumes:
+      - ./backend/rag/Modelfile.meditron3:/Modelfile.meditron3:ro
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        until ollama list >/dev/null 2>&1; do sleep 2; done
+        if ! ollama list | grep -q "^meditron3-8b"; then
+          echo "[ollama-init] Pulling Meditron3-8B and creating meditron3-8b..."
+          ollama pull hf.co/mradermacher/Meditron3-8B-GGUF:Q4_K_M
+          ollama create meditron3-8b -f /Modelfile.meditron3
+        else
+          echo "[ollama-init] meditron3-8b already present."
+        fi
+    restart: "no"
+
   backend:
     build: ./backend
     container_name: kneexpert-backend
+    depends_on:
+      - ollama
     ports:
       - "9000:9000"
     volumes:
@@ -14,11 +45,17 @@ services:
       - ./backend/rag/index:/app/rag/index
       # TruLens trace log, so recorded notes survive a container rebuild.
       - ./backend/rag/trulens:/app/rag/trulens
+      # Hugging Face weight cache (persists downloaded models across restarts).
+      - hf_cache:/root/.cache/huggingface
     environment:
-      # Generation runs outside this container. host.docker.internal reaches an
-      # Ollama running on the host; point it at a GPU box's URL to use one instead.
-      # Retrieval and the safety gate run in-process and need nothing here.
-      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      # Model source: auto (local first, fallback to HF) | huggingface | local
+      - MODEL_SOURCE=${MODEL_SOURCE:-auto}
+      - HF_MODEL_REPO=${HF_MODEL_REPO:-qchau/kneexpert-models}
+      - HF_TOKEN=${HF_TOKEN:-}
+      # Allow the frontend container origin (port 8080) and local Vite dev ports
+      - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080,http://localhost:5173,http://localhost:3000}
+      # Connects to the bundled ollama container by default; override to use a remote GPU host.
+      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://ollama:11434}
       - OLLAMA_MODEL=${OLLAMA_MODEL:-meditron3-8b}
       # Must be explicit: Ollama otherwise defaults to 2048 and silently
       # truncates the prompt from the left, dropping the safety rules first.
@@ -47,3 +84,7 @@ services:
     depends_on:
       - backend
     restart: unless-stopped
+
+volumes:
+  hf_cache:
+  ollama_data:

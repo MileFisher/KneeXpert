@@ -21,6 +21,7 @@ from xray.ensemble import predict_xray
 from mri.label_summary import parse_label_summary
 from mri.pipeline import mri_models_available, predict_mri
 from xray import DEFAULT_ENSEMBLE_MODELS, MODELS_CONFIG, ModelLoader, all_available_model_ids
+from shared.model_store import get_hf_repo, get_model_source
 from feedback_engine import generate_feedback
 from model_profiler import get_all_flops, get_model_flops_for_response
 from orchestrator import FusionRequest, FusionResult, fuse
@@ -32,7 +33,7 @@ app = FastAPI(title="KneeXpert Backbone API", version="1.0.0")
 
 cors_origins_env = os.getenv(
     "CORS_ORIGINS",
-    "http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173",
+    "http://localhost:8080,http://127.0.0.1:8080,http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173",
 )
 allow_origins = [origin.strip() for origin in cors_origins_env.split(",") if origin.strip()]
 # Under CORS spec, allow_credentials cannot be True when allow_origins is ["*"]
@@ -67,6 +68,8 @@ async def health_check():
     return {
         "status": "healthy",
         "service": "kneexpert-backbone",
+        "model_source": get_model_source(),
+        "hf_model_repo": get_hf_repo(),
         "xray_models_available": _loader.list_available(),
         "model_catalog": catalog,
         "default_ensemble": DEFAULT_ENSEMBLE_MODELS,

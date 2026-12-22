@@ -7,7 +7,8 @@ import json
 import timm
 import torch
 
-from mri.config import CATEGORIES_JSON, DEIT_CHECKPOINT, DEIT_IMG_SIZE, DROPOUT_RATE, DROP_PATH_RATE
+from mri.config import CATEGORIES_JSON, DEIT_CHECKPOINT, DEIT_IMG_SIZE, DROPOUT_RATE, DROP_PATH_RATE, WEIGHTS_DIR
+from shared.model_store import resolve_model_path
 from mri.label_summary import parse_label_summary
 
 
@@ -52,12 +53,11 @@ class DeiTClassifier:
     def load(self) -> None:
         if self._loaded:
             return
-        if not DEIT_CHECKPOINT.exists():
-            raise FileNotFoundError(f"DeiT checkpoint not found: {DEIT_CHECKPOINT}")
+        ckpt_path = resolve_model_path("mri", DEIT_CHECKPOINT.name, WEIGHTS_DIR)
         try:
-            ckpt = torch.load(DEIT_CHECKPOINT, map_location=self.device, weights_only=False)
+            ckpt = torch.load(ckpt_path, map_location=self.device, weights_only=False)
         except TypeError:
-            ckpt = torch.load(DEIT_CHECKPOINT, map_location=self.device)
+            ckpt = torch.load(ckpt_path, map_location=self.device)
         state = ckpt["model_state"] if isinstance(ckpt, dict) and "model_state" in ckpt else ckpt
         self.model.load_state_dict(state)
         cfg = ckpt.get("config", {}) if isinstance(ckpt, dict) else {}
@@ -65,7 +65,7 @@ class DeiTClassifier:
             self.checkpoint_threshold = float(cfg["threshold"])
         self.model.eval()
         self._loaded = True
-        print(f"[mri] DeiT-S loaded ({self.num_classes} labels) from {DEIT_CHECKPOINT.name}")
+        print(f"[mri] DeiT-S loaded ({self.num_classes} labels) from {ckpt_path.name}")
 
     @torch.no_grad()
     def predict_batch(self, batch: torch.Tensor) -> torch.Tensor:

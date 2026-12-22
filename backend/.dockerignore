@@ -15,5 +15,6 @@ mri/models/*
 data/samples/*
 *.pth
 *.pt
+*.safetensors
 *.nii
 *.nii.gz

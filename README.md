@@ -56,10 +56,10 @@ KneeXpert/
 │   ├── Dockerfile
 │   └── package.json
 ├── scripts/
-│   └── upload_models_hf.sh        # Upload local checkpoints to Hugging Face
-├── docker-compose.yml             # Runs backend (9000) + frontend (8080)
-├── start-desktop.sh / stop-desktop.sh     # macOS & Linux desktop launchers
-├── start-desktop.bat / stop-desktop.bat   # Windows desktop launchers
+│   ├── start-desktop.sh / stop-desktop.sh     # macOS & Linux launchers
+│   ├── start-desktop.bat / stop-desktop.bat   # Windows launchers
+│   └── upload_models_hf.sh                    # Upload local checkpoints to Hugging Face
+├── docker-compose.yml             # Runs ollama + backend (9000) + frontend (8080)
 └── README.md
 ```
 
@@ -79,22 +79,22 @@ Extract `KneeXpert.zip` and navigate into the `KneeXpert/` directory.
 ### 3. Launch KneeXpert (Desktop App or Localhost Website)
 - **macOS / Linux**:
   ```bash
-  chmod +x start-desktop.sh stop-desktop.sh
-  ./start-desktop.sh
+  chmod +x scripts/start-desktop.sh scripts/stop-desktop.sh
+  ./scripts/start-desktop.sh
   ```
 - **Windows**:
-  Double-click `start-desktop.bat`.
+  Double-click `scripts\start-desktop.bat` (or run `scripts\start-desktop.bat` from Command Prompt / PowerShell).
 
 When launched, the script asks you to choose:
 1. **Desktop App** — opens KneeXpert in a standalone app window (Chrome/Edge/Chromium/Brave `--app` mode).
 2. **Localhost Website** — opens `http://localhost:8080` in your default browser.
 
-You can also skip the prompt with flags: `--desktop`, `--web`, and `--rebuild` (e.g., `./start-desktop.sh --web`).
+You can also skip the prompt with flags: `--desktop`, `--web`, and `--rebuild` (e.g., `./scripts/start-desktop.sh --web`).
 
 ### 4. Verify & stop
 - API health check: `http://localhost:9000/health` (shows `model_source`, available X-ray/MRI models, and RAG/Ollama status)
 - UI: `http://localhost:8080`
-- Stop containers: `./stop-desktop.sh` (macOS/Linux) or `stop-desktop.bat` (Windows).
+- Stop containers: `./scripts/stop-desktop.sh` (macOS/Linux) or `scripts\stop-desktop.bat` (Windows).
 
 > **Note:** Everything starts and initializes from this single command. On first launch, the script automatically pulls and registers the local AI model (`meditron3-8b`, ~4.9 GB, cached in `ollama_data`), builds the RAG vector index if missing, and waits until the local AI, backend, and UI are all ready before opening the app. X-ray and MRI checkpoints are downloaded on demand from Hugging Face and cached in `hf_cache`.
 

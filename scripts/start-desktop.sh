@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 
 MODE=""
 REBUILD=0
@@ -12,7 +12,7 @@ for arg in "$@"; do
     --web)     MODE="web" ;;
     --rebuild) REBUILD=1 ;;
     -h|--help)
-      echo "Usage: ./start-desktop.sh [--desktop | --web] [--rebuild]"
+      echo "Usage: ./scripts/start-desktop.sh [--desktop | --web] [--rebuild]"
       exit 0
       ;;
     *)

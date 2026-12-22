@@ -12,7 +12,7 @@ Internal commands for testing, syncing model weights, and packaging a clean subm
 docker compose config -q
 
 # Rebuild images from scratch and start desktop app
-./start-desktop.sh --rebuild
+./scripts/start-desktop.sh --rebuild
 
 # Verify backend health & model source
 curl -s http://localhost:9000/health | python3 -m json.tool
@@ -25,7 +25,7 @@ curl -s http://localhost:9000/health | python3 -c "import sys,json; d=json.load(
 docker compose logs -f
 
 # Stop and clean up containers
-./stop-desktop.sh
+./scripts/stop-desktop.sh
 ```
 
 ### Frontend checks
@@ -50,7 +50,7 @@ cd backend && .venv/bin/pytest
 
 ### Launcher syntax check
 ```bash
-bash -n start-desktop.sh stop-desktop.sh
+bash -n scripts/start-desktop.sh scripts/stop-desktop.sh
 ```
 
 ---

@@ -1,8 +1,9 @@
 fastapi>=0.104.0
 uvicorn[standard]>=0.24.0
 python-multipart>=0.0.6
-torch>=2.0.0
-torchvision>=0.15.0
+# Pin torch <2.13: newer PyTorch removes torch.jit.interface required by MONAI
+torch>=2.0.0,<2.13
+torchvision>=0.15.0,<0.28
 pillow>=10.0.0
 numpy>=1.24.0
 grad-cam>=1.4.8
@@ -15,6 +16,8 @@ monai>=1.3.0
 einops>=0.6.0
 timm>=0.9.0
 fvcore>=0.1.5
+huggingface-hub>=0.23.0
+safetensors>=0.4.0
 
 # ── RAG + MEDITRON clinical-note layer ────────────────────────────────────────
 # Generation runs on a remote Ollama host (OLLAMA_BASE_URL); retrieval and the

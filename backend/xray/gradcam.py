@@ -50,8 +50,13 @@ class GradCAMGenerator:
     def generate(self, model, family: str, input_tensor: torch.Tensor, original_image: Image.Image) -> str | None:
         try:
             target_layers = self.get_target_layer(model, family)
-            cam = GradCAM(model=model, target_layers=target_layers)
-            grayscale_cam = cam(input_tensor=input_tensor)[0, :]
+            reshape_transform = (
+                (lambda t: t.permute(0, 3, 1, 2) if t.ndim == 4 and t.shape[-1] > t.shape[1] else t)
+                if "swin" in family.lower()
+                else None
+            )
+            cam = GradCAM(model=model, target_layers=target_layers, reshape_transform=reshape_transform)
+            grayscale_cam = cam(input_tensor=input_tensor, targets=None)[0, :]
 
             vis_img = original_image.resize((224, 224))
             vis_np = np.array(vis_img, dtype=np.float32) / 255.0

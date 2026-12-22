@@ -29,7 +29,9 @@ from mri.config import (
     PIPELINE_MODE,
     SLICE_END_FRAC,
     SLICE_START_FRAC,
+    WEIGHTS_DIR,
 )
+from shared.model_store import model_is_available
 from mri.deit_classifier import get_deit
 from mri.gradcam import encode_artifact_map_png, generate_deit_gradcam, _encode_gray_png
 from mri.grade_mapping import aggregate_slice_probs, multilabel_to_kl
@@ -52,8 +54,8 @@ from mri.volume_io import (
 
 def mri_models_available() -> dict[str, bool]:
     return {
-        "macs_net": MACS_CHECKPOINT.exists(),
-        "deit_small": DEIT_CHECKPOINT.exists(),
+        "macs_net": model_is_available("mri", MACS_CHECKPOINT.name, WEIGHTS_DIR),
+        "deit_small": model_is_available("mri", DEIT_CHECKPOINT.name, WEIGHTS_DIR),
     }
 
 

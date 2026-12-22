@@ -10,6 +10,14 @@ import torch
 import torch.nn as nn
 from torchvision import models
 
+from shared.model_store import (
+    HF_XRAY_FILES,
+    get_model_source,
+    model_is_available,
+    model_origin,
+    resolve_model_path,
+)
+
 XRAY_ROOT = Path(__file__).resolve().parent
 BACKBONE_ROOT = XRAY_ROOT.parent
 XRAY_WEIGHTS = XRAY_ROOT / "models"
@@ -99,14 +107,26 @@ KNOWN_METADATA = LEGACY_OVERRIDES
 
 
 def discover_models() -> dict[str, dict]:
-    """Scan XRAY_WEIGHTS and discover all model files dynamically."""
+    """Discover X-ray models from XRAY_WEIGHTS and (in auto/hf mode) Hugging Face."""
     configs: dict[str, dict] = {}
-    if not XRAY_WEIGHTS.exists():
-        return configs
+    filenames: list[str] = []
+    seen: set[str] = set()
 
-    for p in sorted(XRAY_WEIGHTS.iterdir()):
-        if not p.is_file() or p.suffix.lower() not in (".pth", ".pt", ".safetensors", ".bin"):
-            continue
+    if XRAY_WEIGHTS.exists():
+        for p in sorted(XRAY_WEIGHTS.iterdir()):
+            if not p.is_file() or p.suffix.lower() not in (".pth", ".pt", ".safetensors", ".bin"):
+                continue
+            filenames.append(p.name)
+            seen.add(p.name)
+
+    if get_model_source() in ("auto", "huggingface"):
+        for fname in HF_XRAY_FILES:
+            if fname not in seen:
+                filenames.append(fname)
+                seen.add(fname)
+
+    for fname in sorted(filenames):
+        p = XRAY_WEIGHTS / fname
         stem = p.stem
         meta = LEGACY_OVERRIDES.get(stem, {})
         model_id = meta.get("id", stem.replace("-", "_"))
@@ -114,6 +134,8 @@ def discover_models() -> dict[str, dict]:
 
         cfg = {
             "path": p,
+            "weights_file": fname,
+            "source": model_origin("xray", fname, XRAY_WEIGHTS),
             "display_name": meta.get("display_name", _format_display_name(stem)),
             "family": meta.get("family", inferred_family),
             "variant": meta.get(
@@ -152,7 +174,11 @@ else:
 
 def all_available_model_ids() -> list[str]:
     MODELS_CONFIG.update(discover_models())
-    return [name for name, cfg in MODELS_CONFIG.items() if cfg["path"].exists()]
+    return [
+        name
+        for name, cfg in MODELS_CONFIG.items()
+        if model_is_available("xray", cfg["weights_file"], XRAY_WEIGHTS)
+    ]
 
 
 class ModelLoader:
@@ -282,9 +308,7 @@ class ModelLoader:
         if model_name not in MODELS_CONFIG:
             raise ValueError(f"Unknown model: {model_name}")
         config = MODELS_CONFIG[model_name]
-        model_path = config["path"]
-        if not model_path.exists():
-            raise FileNotFoundError(f"Model not found: {model_path}")
+        model_path = resolve_model_path("xray", config["weights_file"], XRAY_WEIGHTS)
 
         if config.get("is_custom"):
             model = self._create_custom_model(config["custom_arch"])
@@ -336,13 +360,14 @@ class ModelLoader:
         MODELS_CONFIG.update(discover_models())
         catalog = []
         for name, cfg in MODELS_CONFIG.items():
-            if not cfg["path"].exists():
+            if not model_is_available("xray", cfg["weights_file"], XRAY_WEIGHTS):
                 continue
             catalog.append({
                 "id": name,
                 "display_name": cfg["display_name"],
                 "family": cfg["family"],
                 "variant": cfg["variant"],
-                "weights_file": cfg["path"].name,
+                "weights_file": cfg["weights_file"],
+                "source": cfg["source"],
             })
         return catalog

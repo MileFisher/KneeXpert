@@ -20,6 +20,7 @@ export type XrayModelCatalogEntry = {
   family: string;
   variant: string;
   weights_file: string;
+  source?: "local" | "huggingface";
   /** Multiply-accumulate ops — the figure torchvision/timm papers quote. */
   gmacs?: number;
   /** True floating-point ops = 2 x gmacs. */
@@ -218,6 +219,8 @@ export type MriPredictResponse = {
 
 export type BackboneHealth = {
   status: string;
+  model_source?: string;
+  hf_model_repo?: string;
   xray_models_available: string[];
   model_catalog: XrayModelCatalogEntry[];
   default_ensemble: string[];

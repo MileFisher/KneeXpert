@@ -85,18 +85,20 @@ Extract `KneeXpert.zip` and navigate into the `KneeXpert/` directory.
 - **Windows**:
   Double-click `scripts\start-desktop.bat` (or run `scripts\start-desktop.bat` from Command Prompt / PowerShell).
 
-When launched, the script asks you to choose:
-1. **Desktop App** — opens KneeXpert in a standalone app window (Chrome/Edge/Chromium/Brave `--app` mode).
-2. **Localhost Website** — opens `http://localhost:8080` in your default browser.
+When launched, the interactive CLI menu lets you choose:
+1. **Launch Mode**: Desktop App (standalone `--app` window) or Localhost Website (browser tab).
+2. **Model Source**: Hugging Face first *(default — on-demand per model, no bulk download)*, Auto (local first, fallback to HF), or Local disk only.
+3. **Clinical Note Local AI (Ollama `meditron3-8b`)**: Skip for fast startup *(default)*, or enable bundled Ollama to pull and register `meditron3-8b` automatically.
+4. **Container Build**: Quick start (cached images) or Rebuild images.
 
-You can also skip the prompt with flags: `--desktop`, `--web`, and `--rebuild` (e.g., `./scripts/start-desktop.sh --web`).
+You can also skip prompts with flags: `--desktop` / `--web`, `--hf` / `--auto` / `--local`, `--local-ai` / `--no-local-ai`, and `--rebuild`.
 
 ### 4. Verify & stop
 - API health check: `http://localhost:9000/health` (shows `model_source`, available X-ray/MRI models, and RAG/Ollama status)
 - UI: `http://localhost:8080`
 - Stop containers: `./scripts/stop-desktop.sh` (macOS/Linux) or `scripts\stop-desktop.bat` (Windows).
 
-> **Note:** Everything starts and initializes from this single command. On first launch, the script automatically pulls and registers the local AI model (`meditron3-8b`, ~4.9 GB, cached in `ollama_data`), builds the RAG vector index if missing, and waits until the local AI, backend, and UI are all ready before opening the app. X-ray and MRI checkpoints are downloaded on demand from Hugging Face and cached in `hf_cache`.
+> **Note:** Checkpoints are **not** bulk-downloaded on startup — in `huggingface` mode (default), only the specific model you run is fetched and cached in `hf_cache`. Bundled Ollama (`meditron3-8b`, ~4.9 GB) only downloads when you opt into Local AI in step 3.
 
 ---
 
@@ -107,8 +109,8 @@ All 15 checkpoints (13 X-ray + 2 MRI) are hosted publicly at:
 
 | `MODEL_SOURCE` | Behavior | Best for |
 | --- | --- | --- |
-| `auto` *(default)* | Uses local weights if present; otherwise downloads & caches from Hugging Face | General use & submitted zips |
-| `huggingface` | Always resolves & caches weights from Hugging Face | Saving local disk space |
+| `huggingface` *(Docker default)* | Resolves & caches requested models on demand from Hugging Face (no bulk download) | Saving local disk space & submitted zips |
+| `auto` | Uses local weights if present; otherwise downloads & caches from Hugging Face | Hybrid local + HF development |
 | `local` | Reads only from `backend/xray/models/` and `backend/mri/models/` | Offline environments |
 
 Configure via `backend/.env` or shell environment:

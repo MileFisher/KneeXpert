@@ -2,6 +2,7 @@ services:
   ollama:
     image: ollama/ollama:latest
     container_name: kneexpert-ollama
+    profiles: ["local-ai"]
     volumes:
       - ollama_data:/root/.ollama
     restart: unless-stopped
@@ -9,6 +10,7 @@ services:
   ollama-init:
     image: ollama/ollama:latest
     container_name: kneexpert-ollama-init
+    profiles: ["local-ai"]
     depends_on:
       - ollama
     environment:
@@ -31,8 +33,6 @@ services:
   backend:
     build: ./backend
     container_name: kneexpert-backend
-    depends_on:
-      - ollama
     ports:
       - "9000:9000"
     volumes:
@@ -48,8 +48,8 @@ services:
       # Hugging Face weight cache (persists downloaded models across restarts).
       - hf_cache:/root/.cache/huggingface
     environment:
-      # Model source: auto (local first, fallback to HF) | huggingface | local
-      - MODEL_SOURCE=${MODEL_SOURCE:-auto}
+      # Model source: huggingface (default, on-demand from HF) | auto | local
+      - MODEL_SOURCE=${MODEL_SOURCE:-huggingface}
       - HF_MODEL_REPO=${HF_MODEL_REPO:-qchau/kneexpert-models}
       - HF_TOKEN=${HF_TOKEN:-}
       # Allow the frontend container origin (port 8080) and local Vite dev ports

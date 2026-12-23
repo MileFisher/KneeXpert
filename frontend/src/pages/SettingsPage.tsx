@@ -1,11 +1,13 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { useTheme } from "@/components/ThemeProvider";
 import {
-  Bell, Shield, Monitor, Palette,
+  Bell, Shield, Monitor, Palette, Cpu, RefreshCw,
   ToggleLeft, ToggleRight, Check, Lock, HardDrive, Trash2, BookOpen
 } from "lucide-react";
 import { resetTutorial } from "@/components/TutorialOverlay";
+import { fetchBackboneHealth, type BackboneHealth } from "@/lib/diagnosticApi";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
 
 const containerVariants = {
@@ -42,7 +44,43 @@ export default function SettingsPage() {
   // Appearance
   const [compactMode, setCompactMode] = useState(false);
   const [showConfidence, setShowConfidence] = useState(true);
-  const [defaultModel, setDefaultModel] = useState("densenet");
+
+  // System / live AI models
+  const [health, setHealth] = useState<BackboneHealth | null>(null);
+  const [loadingModels, setLoadingModels] = useState(false);
+  const [showModelsDialog, setShowModelsDialog] = useState(false);
+
+  const loadModels = useCallback(async () => {
+    setLoadingModels(true);
+    try {
+      setHealth(await fetchBackboneHealth());
+    } finally {
+      setLoadingModels(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (activeTab === "system" && !health && !loadingModels) {
+      void loadModels();
+    }
+  }, [activeTab, health, loadingModels, loadModels]);
+
+  const xrayCatalog = health?.model_catalog ?? [];
+  const mriModels = [
+    {
+      id: "macs_net",
+      name: "MACS-Net (Swin-UNETR)",
+      role: "2D MRI artifact removal",
+      ready: Boolean(health?.mri_models_available?.macs_net),
+    },
+    {
+      id: "deit_small",
+      name: "DeiT-Small (2.5D Multi-Label)",
+      role: "SKM-TEA pathology classification",
+      ready: Boolean(health?.mri_models_available?.deit_small),
+    },
+  ];
+  const readyMriCount = mriModels.filter(m => m.ready).length;
 
   const Toggle = ({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) => (
     <button onClick={() => onChange(!value)} className="flex-shrink-0">
@@ -131,14 +169,6 @@ export default function SettingsPage() {
                     <div><p className="text-sm font-medium">Show Confidence Scores</p><p className="text-xs text-muted-foreground mt-0.5">Display AI confidence in patient lists</p></div>
                     <Toggle value={showConfidence} onChange={setShowConfidence} />
                   </div>
-                  <div className="p-3 rounded-lg border">
-                    <p className="text-sm font-medium mb-2">Default AI Model</p>
-                    <select value={defaultModel} onChange={e => setDefaultModel(e.target.value)} className="w-full px-3 py-2 rounded-lg border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring/20">
-                      <option value="densenet">DenseNet201 – Detailed Classification</option>
-                      <option value="vit">ViT-B/16 – Global Context Analysis</option>
-                      <option value="resnet">ResNet50 – Baseline Comparison</option>
-                    </select>
-                  </div>
                 </div>
               </div>
             )}
@@ -191,13 +221,38 @@ export default function SettingsPage() {
               <div className="card-clinical">
                 <p className="text-sm font-medium mb-4">System Information</p>
                 <div className="space-y-3">
+                  <div className="flex items-center justify-between p-3 rounded-lg border">
+                    <p className="text-sm text-muted-foreground">App Version</p>
+                    <p className="text-sm font-medium">KneeXpert v1.4.0</p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-lg border">
+                    <div>
+                      <p className="text-sm text-muted-foreground">AI Engine</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        {loadingModels
+                          ? "Checking available models..."
+                          : health
+                            ? `${xrayCatalog.length} X-Ray · ${readyMriCount}/${mriModels.length} MRI models (${health.model_source ?? "local"})`
+                            : "Backend offline — start API to inspect models"}
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => {
+                        setShowModelsDialog(true);
+                        void loadModels();
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium hover:bg-muted transition-colors"
+                    >
+                      <Cpu className="w-3.5 h-3.5" />View Available Models
+                    </button>
+                  </div>
+
                   {[
-                    { label: "App Version", value: "KneeXpert v1.4.0" },
-                    { label: "AI Engine", value: "Model v3.2.1 · DenseNet201 + ViT + ResNet50" },
                     { label: "Last Training", value: "2026-03-10" },
-                    { label: "Database", value: "2847 images · 5 patients" },
+                    { label: "Database", value: "2847 images · 24 patients" },
                     { label: "Storage Used", value: "12.4 GB / 50 GB" },
-                    { label: "API Status", value: "Operational" },
+                    { label: "API Status", value: health?.status === "healthy" ? "Operational" : loadingModels ? "Checking..." : "Offline" },
                   ].map(item => (
                     <div key={item.label} className="flex items-center justify-between p-3 rounded-lg border">
                       <p className="text-sm text-muted-foreground">{item.label}</p>
@@ -224,6 +279,86 @@ export default function SettingsPage() {
           </div>
         </motion.div>
       </motion.div>
+
+      <Dialog open={showModelsDialog} onOpenChange={setShowModelsDialog}>
+        <DialogContent className="max-w-2xl max-h-[80vh] flex flex-col">
+          <DialogHeader>
+            <div className="flex items-center justify-between gap-2 pr-6">
+              <div>
+                <DialogTitle>Available AI Models</DialogTitle>
+                <DialogDescription>
+                  {health
+                    ? `Source: ${health.model_source ?? "local"}${health.hf_model_repo ? ` · ${health.hf_model_repo}` : ""}`
+                    : "Unable to reach backend API"}
+                </DialogDescription>
+              </div>
+              <button
+                onClick={() => void loadModels()}
+                disabled={loadingModels}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border text-xs font-medium hover:bg-muted disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loadingModels ? "animate-spin" : ""}`} />Refresh
+              </button>
+            </div>
+          </DialogHeader>
+
+          <div className="flex-1 overflow-y-auto space-y-5 pr-1">
+            {/* X-Ray Models */}
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">X-Ray Models (KL Grading)</p>
+                <span className="text-xs text-muted-foreground">{xrayCatalog.length} available</span>
+              </div>
+              {xrayCatalog.length > 0 ? (
+                <div className="divide-y rounded-lg border">
+                  {xrayCatalog.map(m => (
+                    <div key={m.id} className="flex items-center justify-between gap-3 px-3 py-2.5">
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium truncate">{m.display_name}</p>
+                        <p className="text-[11px] text-muted-foreground truncate">
+                          {m.family}{m.gmacs ? ` · ${m.gmacs.toFixed(2)} GMACs` : ""}{m.params_m ? ` · ${m.params_m.toFixed(1)}M params` : ""}
+                        </p>
+                      </div>
+                      <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-primary/10 text-primary capitalize flex-shrink-0">
+                        {m.source ?? "ready"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground p-3 rounded-lg border">
+                  {loadingModels ? "Loading X-ray models..." : "No X-ray models reported. Ensure the backend API is running."}
+                </p>
+              )}
+            </div>
+
+            {/* MRI Models */}
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">MRI Pipeline Models</p>
+                <span className="text-xs text-muted-foreground">{readyMriCount}/{mriModels.length} ready</span>
+              </div>
+              <div className="divide-y rounded-lg border">
+                {mriModels.map(m => (
+                  <div key={m.id} className="flex items-center justify-between gap-3 px-3 py-2.5">
+                    <div>
+                      <p className="text-sm font-medium">{m.name}</p>
+                      <p className="text-[11px] text-muted-foreground">{m.role}</p>
+                    </div>
+                    <span
+                      className={`text-[10px] font-medium px-2 py-0.5 rounded-full flex-shrink-0 ${
+                        m.ready ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"
+                      }`}
+                    >
+                      {m.ready ? "Ready" : "Unavailable"}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

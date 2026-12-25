@@ -2303,7 +2303,6 @@ function DiagnosticWorkspace({
       selectedView,
     };
   };
-  const requiredMods = patient ? getPatientModalities(patient) : [];
   const activeModReady = useMemo(() => {
     const s = getSessionForMod(activeModality);
     if (!s.fileName || s.stage !== "ready") return false;
@@ -2312,19 +2311,9 @@ function DiagnosticWorkspace({
     }
     return !!uploadedFilesRef.current.xray;
   }, [activeModality, uploadedFileName, diagnosticStage, mriUsesServerSample]);
-  const allRequiredReady = requiredMods.every(mod => {
-    const s = getSessionForMod(mod);
-    const ready = !!s.fileName && s.stage === "ready";
-    if (mod === "mri") return ready && (mriUsesServerSample || !!uploadedFilesRef.current.mri);
-    return ready && !!uploadedFilesRef.current[mod];
-  });
-  const confirmUploads = requiredMods
-    .map(mod => {
-      const s = getSessionForMod(mod);
-      if (!s.fileName) return null;
-      return { modality: mod, view: s.selectedView, fileName: s.fileName, previewUrl: s.imageUrl };
-    })
-    .filter((u): u is NonNullable<typeof u> => u != null);
+  const confirmUploads = uploadedFileName
+    ? [{ modality: activeModality, view: selectedView, fileName: uploadedFileName, previewUrl: uploadedImageUrl }]
+    : [];
   const handleLoadSampleMri = async () => {
     const health = await fetchBackboneHealth();
     if (!health?.mri_sample_available) {
@@ -2381,7 +2370,41 @@ function DiagnosticWorkspace({
     setCurrentStageIndex(0);
     setDiagnosticStage("uploading");
     try {
-      const data = await predictXray(file, "all", (pct) => {
+      const h = await fetchBackboneHealth();
+      if (!h) {
+        toast.error("Analysis service unavailable", {
+          description: "KneeXpert could not reach the local analysis service. Make sure the app is running and try again.",
+        });
+        setDiagnosticStage("ready");
+        setStagesCompleted([]);
+        setCurrentStageIndex(0);
+        return;
+      }
+      if (h.model_source === "local" && (h.xray_models_available?.length ?? 0) === 0) {
+        toast.warning("No local X-ray models installed", {
+          description: "Open Settings → System to download models locally or switch to Hugging Face.",
+        });
+        setDiagnosticStage("ready");
+        setStagesCompleted([]);
+        setCurrentStageIndex(0);
+        return;
+      }
+      const runCount =
+        h.model_source === "local"
+          ? h.xray_models_available.length
+          : (h.default_ensemble?.length || h.xray_models_available.length);
+      toast.info(
+        h.model_source === "local"
+          ? `Running X-ray analysis using Local Models (${runCount})`
+          : `Running X-ray analysis via Hugging Face (${runCount} models)`,
+        {
+          description:
+            h.model_source === "local"
+              ? "Using locally stored checkpoints."
+              : "First run fetches checkpoints into cache automatically.",
+        },
+      );
+      const data = await predictXray(file, "default", (pct) => {
         setUploadProgress(pct);
         if (pct >= 100) {
           setStagesCompleted(["uploading", "preprocessing"]);
@@ -2419,13 +2442,20 @@ function DiagnosticWorkspace({
         ensembleGradcamDataUrl: assets.ensembleGradcamDataUrl,
         modelResults: assets.modelResults,
       });
+      if (data.failed_models && data.failed_models.length > 0) {
+        toast.warning(`${data.failed_models.length} model(s) unavailable`, {
+          description: `Diagnosis completed using ${data.model_count ?? Object.keys(data.individual_results).length} available model(s).`,
+        });
+      }
       if (!data.is_reliable) {
         toast.warning("Low ensemble confidence", { description: "Review findings before confirming." });
       }
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "X-ray analysis failed", {
-        description: "Could not reach the analysis server. Please try again.",
-      });
+      const raw = e instanceof Error ? e.message : "";
+      const safeMsg = /traceback|exception|file \"|errno|\/app\//i.test(raw) || !raw
+        ? "X-ray analysis could not be completed. Check your connection or installed models in Settings and try again."
+        : raw;
+      toast.error("X-ray analysis stopped", { description: safeMsg });
       setDiagnosticStage("ready");
       setStagesCompleted([]);
       setCurrentStageIndex(0);
@@ -2445,6 +2475,36 @@ function DiagnosticWorkspace({
     const displayName = fromSample ? (uploadedFileName || "Effusion.nii.gz") : file!.name;
     if (!fromSample) setUploadedFileName(displayName);
     try {
+      const h = await fetchBackboneHealth();
+      if (!h) {
+        toast.error("Analysis service unavailable", {
+          description: "KneeXpert could not reach the local analysis service. Make sure the app is running and try again.",
+        });
+        setDiagnosticStage("ready");
+        setStagesCompleted([]);
+        setCurrentStageIndex(0);
+        return;
+      }
+      if (h.model_source === "local" && !h.mri_pipeline_ready) {
+        toast.warning("Local MRI models not installed", {
+          description: "Open Settings → System to download MACS-Net & DeiT-Small or switch to Hugging Face.",
+        });
+        setDiagnosticStage("ready");
+        setStagesCompleted([]);
+        setCurrentStageIndex(0);
+        return;
+      }
+      toast.info(
+        h.model_source === "local"
+          ? "Running MRI pipeline using Local Models"
+          : "Running MRI pipeline via Hugging Face",
+        {
+          description:
+            h.model_source === "local"
+              ? "MACS-Net + DeiT-Small loaded from local disk."
+              : "First run fetches MRI checkpoints into cache automatically.",
+        },
+      );
       const data = fromSample
         ? await predictMriSample()
         : await predictMri(file!, undefined, (pct) => {
@@ -2491,9 +2551,11 @@ function DiagnosticWorkspace({
         toast.warning("Low MRI classification confidence", { description: "Review multi-label findings before confirming." });
       }
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "MRI analysis failed", {
-        description: "Could not reach the analysis server. Please try again.",
-      });
+      const raw = e instanceof Error ? e.message : "";
+      const safeMsg = /traceback|exception|file \"|errno|\/app\//i.test(raw) || !raw
+        ? "MRI analysis could not be completed. Check your connection or installed MRI models in Settings and try again."
+        : raw;
+      toast.error("MRI analysis stopped", { description: safeMsg });
       setDiagnosticStage("ready");
       setStagesCompleted([]);
       setCurrentStageIndex(0);
@@ -2541,7 +2603,7 @@ function DiagnosticWorkspace({
       modality: activeModality,
       view: selectedView,
       region: scanRegion,
-      inputFileName: confirmUploads.map(u => `${u.modality === "xray" ? "X-Ray" : "MRI"}: ${u.fileName}`).join(" · ") || uploadedFileName,
+      inputFileName: uploadedFileName,
       modelUsed,
       inputImageDataUrl: assets?.inputImageDataUrl,
       ensembleGradcamDataUrl: assets?.ensembleGradcamDataUrl,
@@ -2888,11 +2950,10 @@ function DiagnosticWorkspace({
               {(["xray", "mri"] as Modality[]).map(mod => {
                 const s = getSessionForMod(mod);
                 const hasUpload = !!s.fileName;
-                const isRequired = requiredMods.includes(mod);
                 return (
                   <button key={mod} onClick={() => handleModalitySwitch(mod)} className={cn("px-3 py-1.5 rounded-md text-xs font-medium transition-all flex items-center gap-1", activeModality === mod ? "bg-background text-foreground shadow-sm" : "text-muted-foreground")}>
                     {mod === "xray" ? "X-Ray" : "MRI"}
-                    {isRequired && hasUpload && <CheckCircle2 className="w-3 h-3 text-success" />}
+                    {hasUpload && <CheckCircle2 className="w-3 h-3 text-success" />}
                   </button>
                 );
               })}
@@ -2900,14 +2961,6 @@ function DiagnosticWorkspace({
             <StatusBadge status={feedbackConfirmed ? "confirmed" : diagnosticStage === "complete" ? "analyzed" : patient.status} />
           </div>
         </div>
-        {(requiredMods.length > 1 && (diagnosticStage === "idle" || diagnosticStage === "ready")) && (
-          <div className="px-4 sm:px-5 py-2 border-t bg-primary/5 text-xs text-foreground/90">
-            Joint analysis patient — upload both <span className="font-medium">X-Ray</span> and <span className="font-medium">MRI</span> scans. Switch tabs above to upload each modality.
-            <span className="ml-2 text-muted-foreground">
-              ({requiredMods.filter(m => { const s = getSessionForMod(m); return !!s.fileName; }).length}/{requiredMods.length} uploaded)
-            </span>
-          </div>
-        )}
         <div className="px-4 sm:px-5 py-1.5 border-t bg-muted/30 flex items-center gap-3 text-xs text-muted-foreground overflow-x-auto">
           <span className="flex items-center gap-1 flex-shrink-0"><User className="w-3 h-3" />{patient.age}yo · {patient.gender}</span>
           <span className="flex-shrink-0">BMI {patient.bmi}</span>
@@ -3062,9 +3115,9 @@ function DiagnosticWorkspace({
                         <ScanImageTile
                           className="w-full max-w-md"
                           maxHeight="100%"
-                          imageUrl={mriInputDisplayUrl}
+                          imageUrl={activeModality === "mri" ? mriInputDisplayUrl : uploadedImageUrl}
                           label="Raw input"
-                          sublabel={`${uploadedFileName || "MRI volume"} · ${selectedView}`}
+                          sublabel={`${uploadedFileName || (activeModality === "xray" ? "X-Ray scan" : "MRI volume")} · ${selectedView}`}
                         />
                       </div>
                     )}
@@ -3156,9 +3209,9 @@ function DiagnosticWorkspace({
                   </motion.div>
                 ) : (
                   <motion.div key="processing-viewer" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="absolute inset-0 flex items-center justify-center">
-                    {(uploadedImageUrl || (activeModality === "mri" ? mriInputDisplayUrl : mriPreviewDisplayUrl)) && (
+                    {(uploadedImageUrl || (activeModality === "mri" && mriInputDisplayUrl)) && (
                       <img
-                        src={uploadedImageUrl ?? (activeModality === "mri" ? mriInputDisplayUrl : mriPreviewDisplayUrl) ?? undefined}
+                        src={uploadedImageUrl ?? (activeModality === "mri" ? mriInputDisplayUrl : undefined) ?? undefined}
                         alt="Scan preview"
                         className="w-full h-full object-contain"
                         draggable={false}
@@ -3264,7 +3317,7 @@ function DiagnosticWorkspace({
                     <div className="w-full max-w-xs text-center space-y-3">
                       <Loader2 className="w-8 h-8 text-primary animate-spin mx-auto" />
                       <p className="text-sm font-medium">
-                        {activeModality === "xray" ? "Evaluating all X-ray models…" : "Processing MRI…"}
+                        {activeModality === "xray" ? "Evaluating X-ray models…" : "Processing MRI…"}
                       </p>
                       {uploadedFileName && (
                         <p className="text-[10px] text-muted-foreground truncate">{uploadedFileName}</p>
@@ -3618,9 +3671,6 @@ function DiagnosticWorkspace({
                 <p className="text-sm font-medium">Scan uploaded — confirm before analysis</p>
                 <p className="text-xs text-muted-foreground mt-0.5">
                   {uploadedFileName} · {activeModality === "xray" ? "X-Ray" : "MRI"} · {selectedView}
-                  {requiredMods.length > 1 && !allRequiredReady && (
-                    <span className="block mt-1 text-warning">Upload {requiredMods.filter(m => !getSessionForMod(m).fileName).map(m => m === "xray" ? "X-Ray" : "MRI").join(" and ")} to continue</span>
-                  )}
                 </p>
               </div>
               <div className="flex items-center gap-2">

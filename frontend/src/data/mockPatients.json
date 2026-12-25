@@ -10,14 +10,14 @@
     "painLevel": 7,
     "grade": 3,
     "aiConfidence": 94.2,
-    "lastVisit": "2026-12-20",
+    "lastVisit": "2026-12-25",
     "status": "confirmed",
     "modality": "xray",
     "scans": [
       {
         "id": "SCN-8842-01",
         "modality": "xray",
-        "date": "2026-12-20",
+        "date": "2026-12-25",
         "view": "AP",
         "region": "Bilateral Knee",
         "grade": 3,
@@ -32,7 +32,7 @@
       {
         "id": "SCN-8842-02",
         "modality": "mri",
-        "date": "2026-12-19",
+        "date": "2026-12-24",
         "view": "Sagittal",
         "region": "Bilateral Knee",
         "grade": 3,
@@ -52,7 +52,7 @@
       {
         "id": "SCN-8842-03",
         "modality": "xray",
-        "date": "2026-08-18",
+        "date": "2026-08-23",
         "view": "AP",
         "region": "Bilateral Knee",
         "grade": 2,
@@ -66,33 +66,33 @@
     ],
     "timeline": [
       {
-        "date": "2026-12-20",
+        "date": "2026-12-25",
         "type": "report",
         "summary": "Report v2: Grade 3 OA (94.2%) — confirmed",
         "grade": 3,
         "confidence": 94.2
       },
       {
-        "date": "2026-12-20",
+        "date": "2026-12-25",
         "type": "diagnosis",
         "summary": "AI Classification: Grade 3 OA (94.2%)",
         "grade": 3,
         "confidence": 94.2
       },
       {
-        "date": "2026-12-19",
+        "date": "2026-12-24",
         "type": "scan",
         "summary": "Bilateral sagittal MRI uploaded for fusion"
       },
       {
-        "date": "2026-08-18",
+        "date": "2026-08-23",
         "type": "report",
         "summary": "Report v1: Grade 2 OA (87.2%) — confirmed",
         "grade": 2,
         "confidence": 87.2
       },
       {
-        "date": "2026-08-18",
+        "date": "2026-08-23",
         "type": "diagnosis",
         "summary": "AI Classification: Grade 2 OA (87.2%)",
         "grade": 2,
@@ -115,7 +115,7 @@
       "modelUsed": "DenseNet201 + ResNet50 + VGG19-BN",
       "doctorConfirmed": true,
       "doctorOverride": false,
-      "updatedAt": "2026-12-20",
+      "updatedAt": "2026-12-25",
       "version": 2,
       "fusion": {
         "grade": 3,
@@ -178,9 +178,9 @@
               "url": "https://doi.org/10.1002/art.41142"
             }
           ],
-          "generatedAt": "2026-12-20T09:30:00.000Z",
-          "reviewedBy": "Dr. Quốc Châu",
-          "reviewedAt": "2026-12-20T11:15:00.000Z"
+          "generatedAt": "2026-12-25T09:30:00.000Z",
+          "reviewedBy": "Dr. KneeXpert",
+          "reviewedAt": "2026-12-25T11:15:00.000Z"
         }
       ]
     }
@@ -196,14 +196,14 @@
     "painLevel": 4,
     "grade": 2,
     "aiConfidence": 87.6,
-    "lastVisit": "2026-12-19",
+    "lastVisit": "2026-12-24",
     "status": "analyzed",
     "modality": "mri",
     "scans": [
       {
         "id": "SCN-7291-01",
         "modality": "mri",
-        "date": "2026-12-19",
+        "date": "2026-12-24",
         "view": "Sagittal",
         "region": "Right Knee",
         "grade": 2,
@@ -223,7 +223,7 @@
       {
         "id": "SCN-7291-02",
         "modality": "xray",
-        "date": "2026-11-20",
+        "date": "2026-11-25",
         "view": "AP",
         "region": "Right Knee",
         "grade": 2,
@@ -238,19 +238,19 @@
     ],
     "timeline": [
       {
-        "date": "2026-12-19",
+        "date": "2026-12-24",
         "type": "diagnosis",
         "summary": "AI Classification: Grade 2 OA (87.6%) — pending review",
         "grade": 2,
         "confidence": 87.6
       },
       {
-        "date": "2026-12-19",
+        "date": "2026-12-24",
         "type": "scan",
         "summary": "Right knee sagittal MRI uploaded"
       },
       {
-        "date": "2026-11-20",
+        "date": "2026-11-25",
         "type": "diagnosis",
         "summary": "AI Classification: Grade 2 OA (88.4%)",
         "grade": 2,
@@ -273,7 +273,7 @@
       "modelUsed": "MACS-Net + DeiT-S",
       "doctorConfirmed": false,
       "doctorOverride": false,
-      "updatedAt": "2026-12-19",
+      "updatedAt": "2026-12-24",
       "version": 1,
       "fusion": {
         "grade": 2,
@@ -331,7 +331,7 @@
               "url": "https://www.nice.org.uk/guidance/ng226"
             }
           ],
-          "generatedAt": "2026-12-19T09:30:00.000Z"
+          "generatedAt": "2026-12-24T09:30:00.000Z"
         }
       ]
     }
@@ -347,14 +347,14 @@
     "painLevel": 9,
     "grade": 4,
     "aiConfidence": 97.8,
-    "lastVisit": "2026-12-18",
+    "lastVisit": "2026-12-23",
     "status": "confirmed",
     "modality": "xray",
     "scans": [
       {
         "id": "SCN-6105-01",
         "modality": "xray",
-        "date": "2026-12-18",
+        "date": "2026-12-23",
         "view": "AP",
         "region": "Right Knee",
         "grade": 4,
@@ -369,7 +369,7 @@
       {
         "id": "SCN-6105-02",
         "modality": "xray",
-        "date": "2026-09-19",
+        "date": "2026-09-24",
         "view": "Lateral",
         "region": "Right Knee",
         "grade": 3,
@@ -383,21 +383,21 @@
     ],
     "timeline": [
       {
-        "date": "2026-12-18",
+        "date": "2026-12-23",
         "type": "report",
         "summary": "Report v2: Grade 4 OA (97.8%) — confirmed",
         "grade": 4,
         "confidence": 97.8
       },
       {
-        "date": "2026-12-18",
+        "date": "2026-12-23",
         "type": "diagnosis",
         "summary": "AI Classification: Grade 4 OA (97.8%)",
         "grade": 4,
         "confidence": 97.8
       },
       {
-        "date": "2026-09-19",
+        "date": "2026-09-24",
         "type": "report",
         "summary": "Report v1: Grade 3 OA (88.9%) — confirmed",
         "grade": 3,
@@ -420,7 +420,7 @@
       "modelUsed": "DenseNet201 + ResNet50 + VGG19-BN",
       "doctorConfirmed": true,
       "doctorOverride": false,
-      "updatedAt": "2026-12-18",
+      "updatedAt": "2026-12-23",
       "version": 2,
       "clinicalNotes": [
         {
@@ -449,9 +449,9 @@
               "url": "https://doi.org/10.1002/art.41142"
             }
           ],
-          "generatedAt": "2026-12-18T09:30:00.000Z",
-          "reviewedBy": "Dr. Quốc Châu",
-          "reviewedAt": "2026-12-18T11:15:00.000Z",
+          "generatedAt": "2026-12-23T09:30:00.000Z",
+          "reviewedBy": "Dr. KneeXpert",
+          "reviewedAt": "2026-12-23T11:15:00.000Z",
           "reviewedText": "Severe KL Grade 4 OA of the right knee with bone-on-bone medial contact, contralateral TKA (2023). Refer urgently to orthopedics for TKA planning; caution against systemic NSAIDs given age/renal review and optimize acetaminophen + physical aids."
         }
       ]
@@ -468,14 +468,14 @@
     "painLevel": 2,
     "grade": 1,
     "aiConfidence": 72.3,
-    "lastVisit": "2026-12-17",
+    "lastVisit": "2026-12-22",
     "status": "flagged",
     "modality": "mri",
     "scans": [
       {
         "id": "SCN-5530-01",
         "modality": "mri",
-        "date": "2026-12-17",
+        "date": "2026-12-22",
         "view": "Sagittal",
         "region": "Bilateral Knee",
         "grade": 1,
@@ -496,7 +496,7 @@
       {
         "id": "SCN-5530-02",
         "modality": "mri",
-        "date": "2026-10-19",
+        "date": "2026-10-24",
         "view": "Axial",
         "region": "Bilateral Knee",
         "grade": 1,
@@ -516,19 +516,19 @@
     ],
     "timeline": [
       {
-        "date": "2026-12-17",
+        "date": "2026-12-22",
         "type": "note",
         "summary": "Flagged: Low confidence (72.3%). Doctor review pending."
       },
       {
-        "date": "2026-12-17",
+        "date": "2026-12-22",
         "type": "diagnosis",
         "summary": "AI Classification: Grade 1 OA (72.3%)",
         "grade": 1,
         "confidence": 72.3
       },
       {
-        "date": "2026-10-19",
+        "date": "2026-10-24",
         "type": "diagnosis",
         "summary": "AI Classification: Grade 1 OA (84.5%)",
         "grade": 1,
@@ -551,7 +551,7 @@
       "modelUsed": "MACS-Net + DeiT-S",
       "doctorConfirmed": false,
       "doctorOverride": false,
-      "updatedAt": "2026-12-17",
+      "updatedAt": "2026-12-22",
       "version": 1
     }
   },
@@ -566,14 +566,14 @@
     "painLevel": 6,
     "grade": null,
     "aiConfidence": null,
-    "lastVisit": "2026-12-19",
+    "lastVisit": "2026-12-24",
     "status": "pending",
     "modality": "xray",
     "scans": [
       {
         "id": "SCN-4417-01",
         "modality": "xray",
-        "date": "2026-12-19",
+        "date": "2026-12-24",
         "view": "AP",
         "region": "Bilateral Knee",
         "grade": null,
@@ -584,7 +584,7 @@
     ],
     "timeline": [
       {
-        "date": "2026-12-19",
+        "date": "2026-12-24",
         "type": "scan",
         "summary": "Bilateral AP knee X-ray uploaded. Awaiting analysis."
       }
@@ -602,14 +602,14 @@
     "painLevel": 5,
     "grade": null,
     "aiConfidence": null,
-    "lastVisit": "2026-12-20",
+    "lastVisit": "2026-12-25",
     "status": "pending",
     "modality": "mri",
     "scans": [
       {
         "id": "SCN-9901-01",
         "modality": "mri",
-        "date": "2026-12-20",
+        "date": "2026-12-25",
         "view": "Axial",
         "region": "Right Knee",
         "grade": null,
@@ -620,7 +620,7 @@
     ],
     "timeline": [
       {
-        "date": "2026-12-20",
+        "date": "2026-12-25",
         "type": "scan",
         "summary": "Right knee MRI ordered. Ready for MACS-Net + DeiT-S analysis."
       }
@@ -638,14 +638,14 @@
     "painLevel": 6,
     "grade": null,
     "aiConfidence": null,
-    "lastVisit": "2026-12-18",
+    "lastVisit": "2026-12-23",
     "status": "pending",
     "modality": "xray",
     "scans": [
       {
         "id": "SCN-9902-01",
         "modality": "xray",
-        "date": "2026-12-18",
+        "date": "2026-12-23",
         "view": "AP",
         "region": "Left Knee",
         "grade": null,
@@ -656,7 +656,7 @@
     ],
     "timeline": [
       {
-        "date": "2026-12-18",
+        "date": "2026-12-23",
         "type": "scan",
         "summary": "Left knee AP X-ray uploaded. Awaiting ensemble analysis."
       }
@@ -674,14 +674,14 @@
     "painLevel": 1,
     "grade": 0,
     "aiConfidence": 96.4,
-    "lastVisit": "2026-12-16",
+    "lastVisit": "2026-12-21",
     "status": "confirmed",
     "modality": "xray",
     "scans": [
       {
         "id": "SCN-3810-01",
         "modality": "xray",
-        "date": "2026-12-16",
+        "date": "2026-12-21",
         "view": "AP",
         "region": "Bilateral Knee",
         "grade": 0,
@@ -695,14 +695,14 @@
     ],
     "timeline": [
       {
-        "date": "2026-12-16",
+        "date": "2026-12-21",
         "type": "report",
         "summary": "Report v1: Grade 0 OA (96.4%) — confirmed",
         "grade": 0,
         "confidence": 96.4
       },
       {
-        "date": "2026-12-16",
+        "date": "2026-12-21",
         "type": "diagnosis",
         "summary": "AI Classification: Grade 0 OA (96.4%)",
         "grade": 0,
@@ -725,7 +725,7 @@
       "modelUsed": "ConvNeXt-Tiny + Swin-Tiny",
       "doctorConfirmed": true,
       "doctorOverride": false,
-      "updatedAt": "2026-12-16",
+      "updatedAt": "2026-12-21",
       "version": 1
     }
   },
@@ -740,14 +740,14 @@
     "painLevel": 6,
     "grade": 3,
     "aiConfidence": 92.8,
-    "lastVisit": "2026-12-19",
+    "lastVisit": "2026-12-24",
     "status": "confirmed",
     "modality": "mri",
     "scans": [
       {
         "id": "SCN-3945-01",
         "modality": "mri",
-        "date": "2026-12-19",
+        "date": "2026-12-24",
         "view": "Sagittal",
         "region": "Right Knee",
         "grade": 3,
@@ -767,7 +767,7 @@
       {
         "id": "SCN-3945-02",
         "modality": "xray",
-        "date": "2026-09-19",
+        "date": "2026-09-24",
         "view": "AP",
         "region": "Right Knee",
         "grade": 1,
@@ -781,21 +781,21 @@
     ],
     "timeline": [
       {
-        "date": "2026-12-19",
+        "date": "2026-12-24",
         "type": "report",
         "summary": "Report v2: Grade 3 OA (92.8%) — doctor override",
         "grade": 3,
         "confidence": 92.8
       },
       {
-        "date": "2026-12-19",
+        "date": "2026-12-24",
         "type": "diagnosis",
         "summary": "AI Classification: Grade 2 OA (92.8%)",
         "grade": 2,
         "confidence": 92.8
       },
       {
-        "date": "2026-09-19",
+        "date": "2026-09-24",
         "type": "diagnosis",
         "summary": "AI Classification: Grade 1 OA (87.9%)",
         "grade": 1,
@@ -818,7 +818,7 @@
       "modelUsed": "MACS-Net + DeiT-S",
       "doctorConfirmed": true,
       "doctorOverride": true,
-      "updatedAt": "2026-12-19",
+      "updatedAt": "2026-12-24",
       "version": 2,
       "overrideNotes": "Subchondral sclerosis and focal full-thickness cartilage loss justify Grade 3.",
       "fusion": {
@@ -881,9 +881,9 @@
               "url": "https://doi.org/10.1002/art.41142"
             }
           ],
-          "generatedAt": "2026-12-19T09:30:00.000Z",
-          "reviewedBy": "Dr. Quốc Châu",
-          "reviewedAt": "2026-12-19T11:15:00.000Z",
+          "generatedAt": "2026-12-24T09:30:00.000Z",
+          "reviewedBy": "Dr. KneeXpert",
+          "reviewedAt": "2026-12-24T11:15:00.000Z",
           "reviewedText": "Discordance of 2 KL grades between AP X-ray (G1) and sagittal MRI (G3); MRI reveals focal full-thickness cartilage defect not captured radiographically. Manage as Grade 3 OA with PT and weight-reduction counseling."
         }
       ]
@@ -900,14 +900,14 @@
     "painLevel": 3,
     "grade": 1,
     "aiConfidence": 89.5,
-    "lastVisit": "2026-12-15",
+    "lastVisit": "2026-12-20",
     "status": "confirmed",
     "modality": "xray",
     "scans": [
       {
         "id": "SCN-4022-01",
         "modality": "xray",
-        "date": "2026-12-15",
+        "date": "2026-12-20",
         "view": "AP",
         "region": "Left Knee",
         "grade": 1,
@@ -921,7 +921,7 @@
       {
         "id": "SCN-4022-02",
         "modality": "xray",
-        "date": "2026-07-18",
+        "date": "2026-07-23",
         "view": "AP",
         "region": "Left Knee",
         "grade": 2,
@@ -935,21 +935,21 @@
     ],
     "timeline": [
       {
-        "date": "2026-12-15",
+        "date": "2026-12-20",
         "type": "report",
         "summary": "Report v2: Grade 1 OA (89.5%) — confirmed",
         "grade": 1,
         "confidence": 89.5
       },
       {
-        "date": "2026-12-15",
+        "date": "2026-12-20",
         "type": "diagnosis",
         "summary": "AI Classification: Grade 1 OA (89.5%)",
         "grade": 1,
         "confidence": 89.5
       },
       {
-        "date": "2026-07-18",
+        "date": "2026-07-23",
         "type": "report",
         "summary": "Report v1: Grade 2 OA (84.1%) — confirmed",
         "grade": 2,
@@ -972,7 +972,7 @@
       "modelUsed": "DenseNet201 + ResNet50 + VGG19-BN",
       "doctorConfirmed": true,
       "doctorOverride": false,
-      "updatedAt": "2026-12-15",
+      "updatedAt": "2026-12-20",
       "version": 2
     }
   },
@@ -987,14 +987,14 @@
     "painLevel": 8,
     "grade": 4,
     "aiConfidence": 95.6,
-    "lastVisit": "2026-12-17",
+    "lastVisit": "2026-12-22",
     "status": "analyzed",
     "modality": "xray",
     "scans": [
       {
         "id": "SCN-4158-01",
         "modality": "xray",
-        "date": "2026-12-17",
+        "date": "2026-12-22",
         "view": "AP",
         "region": "Bilateral Knee",
         "grade": 4,
@@ -1009,14 +1009,14 @@
     ],
     "timeline": [
       {
-        "date": "2026-12-17",
+        "date": "2026-12-22",
         "type": "diagnosis",
         "summary": "AI Classification: Grade 4 OA (95.6%) — pending review",
         "grade": 4,
         "confidence": 95.6
       },
       {
-        "date": "2026-12-17",
+        "date": "2026-12-22",
         "type": "scan",
         "summary": "Weight-bearing AP bilateral knee X-ray uploaded"
       }
@@ -1037,7 +1037,7 @@
       "modelUsed": "ConvNeXt-Tiny + Swin-Tiny",
       "doctorConfirmed": false,
       "doctorOverride": false,
-      "updatedAt": "2026-12-17",
+      "updatedAt": "2026-12-22",
       "version": 1
     }
   },
@@ -1052,14 +1052,14 @@
     "painLevel": 2,
     "grade": 0,
     "aiConfidence": 93.1,
-    "lastVisit": "2026-12-14",
+    "lastVisit": "2026-12-19",
     "status": "analyzed",
     "modality": "mri",
     "scans": [
       {
         "id": "SCN-4276-01",
         "modality": "mri",
-        "date": "2026-12-14",
+        "date": "2026-12-19",
         "view": "Coronal",
         "region": "Right Knee",
         "grade": 0,
@@ -1079,14 +1079,14 @@
     ],
     "timeline": [
       {
-        "date": "2026-12-14",
+        "date": "2026-12-19",
         "type": "diagnosis",
         "summary": "AI Classification: Grade 0 OA (93.1%) — pending review",
         "grade": 0,
         "confidence": 93.1
       },
       {
-        "date": "2026-12-14",
+        "date": "2026-12-19",
         "type": "scan",
         "summary": "Right knee coronal MRI uploaded"
       }
@@ -1107,7 +1107,7 @@
       "modelUsed": "MACS-Net + DeiT-S",
       "doctorConfirmed": false,
       "doctorOverride": false,
-      "updatedAt": "2026-12-14",
+      "updatedAt": "2026-12-19",
       "version": 1
     }
   },
@@ -1122,14 +1122,14 @@
     "painLevel": 7,
     "grade": 3,
     "aiConfidence": 76.4,
-    "lastVisit": "2026-12-18",
+    "lastVisit": "2026-12-23",
     "status": "flagged",
     "modality": "xray",
     "scans": [
       {
         "id": "SCN-4389-01",
         "modality": "xray",
-        "date": "2026-12-18",
+        "date": "2026-12-23",
         "view": "AP",
         "region": "Left Knee",
         "grade": 3,
@@ -1144,7 +1144,7 @@
       {
         "id": "SCN-4389-02",
         "modality": "xray",
-        "date": "2026-10-19",
+        "date": "2026-10-24",
         "view": "AP",
         "region": "Left Knee",
         "grade": 2,
@@ -1158,19 +1158,19 @@
     ],
     "timeline": [
       {
-        "date": "2026-12-18",
+        "date": "2026-12-23",
         "type": "note",
         "summary": "Flagged: Model disagreement / low confidence (76.4%)."
       },
       {
-        "date": "2026-12-18",
+        "date": "2026-12-23",
         "type": "diagnosis",
         "summary": "AI Classification: Grade 3 OA (76.4%)",
         "grade": 3,
         "confidence": 76.4
       },
       {
-        "date": "2026-10-19",
+        "date": "2026-10-24",
         "type": "diagnosis",
         "summary": "AI Classification: Grade 2 OA (85.4%)",
         "grade": 2,
@@ -1193,7 +1193,7 @@
       "modelUsed": "DenseNet201 + ResNet50 + VGG19-BN",
       "doctorConfirmed": false,
       "doctorOverride": false,
-      "updatedAt": "2026-12-18",
+      "updatedAt": "2026-12-23",
       "version": 1,
       "clinicalNotes": [
         {
@@ -1215,9 +1215,9 @@
               "url": "https://doi.org/10.1016/j.joca.2019.06.011"
             }
           ],
-          "generatedAt": "2026-12-18T09:30:00.000Z",
-          "reviewedBy": "Dr. Quốc Châu",
-          "reviewedAt": "2026-12-18T11:15:00.000Z",
+          "generatedAt": "2026-12-23T09:30:00.000Z",
+          "reviewedBy": "Dr. KneeXpert",
+          "reviewedAt": "2026-12-23T11:15:00.000Z",
           "rejectionReason": "Inappropriate first-line recommendation — guideline discourages routine opioids and premature surgical referral without confirming grade."
         }
       ]
@@ -1234,14 +1234,14 @@
     "painLevel": 4,
     "grade": 2,
     "aiConfidence": 90.2,
-    "lastVisit": "2026-12-16",
+    "lastVisit": "2026-12-21",
     "status": "confirmed",
     "modality": "xray",
     "scans": [
       {
         "id": "SCN-4510-01",
         "modality": "xray",
-        "date": "2026-12-16",
+        "date": "2026-12-21",
         "view": "AP",
         "region": "Bilateral Knee",
         "grade": 2,
@@ -1255,7 +1255,7 @@
       {
         "id": "SCN-4510-02",
         "modality": "xray",
-        "date": "2026-08-18",
+        "date": "2026-08-23",
         "view": "AP",
         "region": "Bilateral Knee",
         "grade": 2,
@@ -1268,21 +1268,21 @@
     ],
     "timeline": [
       {
-        "date": "2026-12-16",
+        "date": "2026-12-21",
         "type": "report",
         "summary": "Report v2: Grade 2 OA (90.2%) — confirmed",
         "grade": 2,
         "confidence": 90.2
       },
       {
-        "date": "2026-12-16",
+        "date": "2026-12-21",
         "type": "diagnosis",
         "summary": "AI Classification: Grade 2 OA (90.2%)",
         "grade": 2,
         "confidence": 90.2
       },
       {
-        "date": "2026-08-18",
+        "date": "2026-08-23",
         "type": "report",
         "summary": "Report v1: Grade 2 OA (85.8%) — confirmed",
         "grade": 2,
@@ -1305,7 +1305,7 @@
       "modelUsed": "ConvNeXt-Tiny + Swin-Tiny",
       "doctorConfirmed": true,
       "doctorOverride": false,
-      "updatedAt": "2026-12-16",
+      "updatedAt": "2026-12-21",
       "version": 2
     }
   },
@@ -1320,14 +1320,14 @@
     "painLevel": 5,
     "grade": 2,
     "aiConfidence": 74.8,
-    "lastVisit": "2026-12-15",
+    "lastVisit": "2026-12-20",
     "status": "flagged",
     "modality": "mri",
     "scans": [
       {
         "id": "SCN-4621-01",
         "modality": "mri",
-        "date": "2026-12-15",
+        "date": "2026-12-20",
         "view": "Sagittal",
         "region": "Left Knee",
         "grade": 2,
@@ -1348,12 +1348,12 @@
     ],
     "timeline": [
       {
-        "date": "2026-12-15",
+        "date": "2026-12-20",
         "type": "note",
         "summary": "Flagged: Mild motion artifact; confirm Grade 2 manually."
       },
       {
-        "date": "2026-12-15",
+        "date": "2026-12-20",
         "type": "diagnosis",
         "summary": "AI Classification: Grade 2 OA (74.8%)",
         "grade": 2,
@@ -1376,7 +1376,7 @@
       "modelUsed": "MACS-Net + DeiT-S",
       "doctorConfirmed": false,
       "doctorOverride": false,
-      "updatedAt": "2026-12-15",
+      "updatedAt": "2026-12-20",
       "version": 1
     }
   },
@@ -1391,14 +1391,14 @@
     "painLevel": 8,
     "grade": 4,
     "aiConfidence": 91.9,
-    "lastVisit": "2026-12-20",
+    "lastVisit": "2026-12-25",
     "status": "confirmed",
     "modality": "mri",
     "scans": [
       {
         "id": "SCN-4733-01",
         "modality": "mri",
-        "date": "2026-12-20",
+        "date": "2026-12-25",
         "view": "Sagittal",
         "region": "Right Knee",
         "grade": 4,
@@ -1418,7 +1418,7 @@
       {
         "id": "SCN-4733-02",
         "modality": "xray",
-        "date": "2026-09-19",
+        "date": "2026-09-24",
         "view": "AP",
         "region": "Right Knee",
         "grade": 3,
@@ -1432,21 +1432,21 @@
     ],
     "timeline": [
       {
-        "date": "2026-12-20",
+        "date": "2026-12-25",
         "type": "report",
         "summary": "Report v2: Grade 4 OA (91.9%) — doctor override",
         "grade": 4,
         "confidence": 91.9
       },
       {
-        "date": "2026-12-20",
+        "date": "2026-12-25",
         "type": "diagnosis",
         "summary": "AI Classification: Grade 3 OA (91.9%)",
         "grade": 3,
         "confidence": 91.9
       },
       {
-        "date": "2026-09-19",
+        "date": "2026-09-24",
         "type": "diagnosis",
         "summary": "AI Classification: Grade 3 OA (88.2%)",
         "grade": 3,
@@ -1469,7 +1469,7 @@
       "modelUsed": "MACS-Net + DeiT-S",
       "doctorConfirmed": true,
       "doctorOverride": true,
-      "updatedAt": "2026-12-20",
+      "updatedAt": "2026-12-25",
       "version": 2,
       "overrideNotes": "Complete joint space collapse seen on weight-bearing correlation.",
       "clinicalNotes": [
@@ -1498,9 +1498,9 @@
               "url": "https://doi.org/10.1016/j.joca.2019.06.011"
             }
           ],
-          "generatedAt": "2026-12-20T09:30:00.000Z",
-          "reviewedBy": "Dr. Quốc Châu",
-          "reviewedAt": "2026-12-20T11:15:00.000Z"
+          "generatedAt": "2026-12-25T09:30:00.000Z",
+          "reviewedBy": "Dr. KneeXpert",
+          "reviewedAt": "2026-12-25T11:15:00.000Z"
         }
       ]
     }
@@ -1516,14 +1516,14 @@
     "painLevel": 3,
     "grade": 1,
     "aiConfidence": 86.2,
-    "lastVisit": "2026-11-20",
+    "lastVisit": "2026-11-25",
     "status": "analyzed",
     "modality": "xray",
     "scans": [
       {
         "id": "SCN-4850-01",
         "modality": "xray",
-        "date": "2026-11-20",
+        "date": "2026-11-25",
         "view": "Lateral",
         "region": "Right Knee",
         "grade": 1,
@@ -1538,14 +1538,14 @@
     ],
     "timeline": [
       {
-        "date": "2026-11-20",
+        "date": "2026-11-25",
         "type": "diagnosis",
         "summary": "AI Classification: Grade 1 OA (86.2%) — pending review",
         "grade": 1,
         "confidence": 86.2
       },
       {
-        "date": "2026-11-20",
+        "date": "2026-11-25",
         "type": "scan",
         "summary": "Right knee lateral X-ray uploaded"
       }
@@ -1566,7 +1566,7 @@
       "modelUsed": "EfficientNet-B3",
       "doctorConfirmed": false,
       "doctorOverride": false,
-      "updatedAt": "2026-11-20",
+      "updatedAt": "2026-11-25",
       "version": 1
     }
   },
@@ -1581,14 +1581,14 @@
     "painLevel": 4,
     "grade": null,
     "aiConfidence": null,
-    "lastVisit": "2026-12-16",
+    "lastVisit": "2026-12-21",
     "status": "pending",
     "modality": "mri",
     "scans": [
       {
         "id": "SCN-4962-01",
         "modality": "mri",
-        "date": "2026-12-16",
+        "date": "2026-12-21",
         "view": "Sagittal",
         "region": "Left Knee",
         "grade": null,
@@ -1599,7 +1599,7 @@
     ],
     "timeline": [
       {
-        "date": "2026-12-16",
+        "date": "2026-12-21",
         "type": "scan",
         "summary": "Left knee MRI uploaded. Awaiting MACS-Net + DeiT-S pipeline."
       }
@@ -1617,14 +1617,14 @@
     "painLevel": 7,
     "grade": 3,
     "aiConfidence": 90.4,
-    "lastVisit": "2026-12-17",
+    "lastVisit": "2026-12-22",
     "status": "confirmed",
     "modality": "xray",
     "scans": [
       {
         "id": "SCN-5014-01",
         "modality": "xray",
-        "date": "2026-12-17",
+        "date": "2026-12-22",
         "view": "AP",
         "region": "Right Knee",
         "grade": 3,
@@ -1639,7 +1639,7 @@
       {
         "id": "SCN-5014-02",
         "modality": "mri",
-        "date": "2026-12-14",
+        "date": "2026-12-19",
         "view": "Sagittal",
         "region": "Right Knee",
         "grade": 1,
@@ -1659,19 +1659,19 @@
     ],
     "timeline": [
       {
-        "date": "2026-12-17",
+        "date": "2026-12-22",
         "type": "report",
         "summary": "Report v2: Grade 3 OA (90.4%) — doctor override",
         "grade": 3,
         "confidence": 90.4
       },
       {
-        "date": "2026-12-14",
+        "date": "2026-12-19",
         "type": "scan",
         "summary": "Right knee MRI uploaded for dual-modality comparison"
       },
       {
-        "date": "2026-07-18",
+        "date": "2026-07-23",
         "type": "diagnosis",
         "summary": "AI Classification: Grade 2 OA (83.2%)",
         "grade": 2,
@@ -1694,7 +1694,7 @@
       "modelUsed": "DenseNet201 + ResNet50 + VGG19-BN",
       "doctorConfirmed": true,
       "doctorOverride": true,
-      "updatedAt": "2026-12-17",
+      "updatedAt": "2026-12-22",
       "version": 2,
       "overrideNotes": "Weight-bearing X-ray confirms definite medial narrowing despite lower MRI grade estimate.",
       "fusion": {
@@ -1753,9 +1753,9 @@
               "url": "https://doi.org/10.1016/j.joca.2019.06.011"
             }
           ],
-          "generatedAt": "2026-12-17T09:30:00.000Z",
-          "reviewedBy": "Dr. Quốc Châu",
-          "reviewedAt": "2026-12-17T11:15:00.000Z"
+          "generatedAt": "2026-12-22T09:30:00.000Z",
+          "reviewedBy": "Dr. KneeXpert",
+          "reviewedAt": "2026-12-22T11:15:00.000Z"
         }
       ]
     }
@@ -1771,14 +1771,14 @@
     "painLevel": 4,
     "grade": 2,
     "aiConfidence": 91.6,
-    "lastVisit": "2026-12-14",
+    "lastVisit": "2026-12-19",
     "status": "confirmed",
     "modality": "mri",
     "scans": [
       {
         "id": "SCN-5128-01",
         "modality": "mri",
-        "date": "2026-12-14",
+        "date": "2026-12-19",
         "view": "Coronal",
         "region": "Left Knee",
         "grade": 2,
@@ -1798,7 +1798,7 @@
       {
         "id": "SCN-5128-02",
         "modality": "xray",
-        "date": "2026-12-14",
+        "date": "2026-12-19",
         "view": "AP",
         "region": "Left Knee",
         "grade": 2,
@@ -1812,7 +1812,7 @@
       {
         "id": "SCN-5128-03",
         "modality": "xray",
-        "date": "2026-07-18",
+        "date": "2026-07-23",
         "view": "AP",
         "region": "Left Knee",
         "grade": 1,
@@ -1825,14 +1825,14 @@
     ],
     "timeline": [
       {
-        "date": "2026-12-14",
+        "date": "2026-12-19",
         "type": "report",
         "summary": "Report v2: Grade 2 OA (91.6%) — confirmed",
         "grade": 2,
         "confidence": 91.6
       },
       {
-        "date": "2026-07-18",
+        "date": "2026-07-23",
         "type": "report",
         "summary": "Report v1: Grade 1 OA (84.9%) — confirmed",
         "grade": 1,
@@ -1855,7 +1855,7 @@
       "modelUsed": "MACS-Net + DeiT-S",
       "doctorConfirmed": true,
       "doctorOverride": false,
-      "updatedAt": "2026-12-14",
+      "updatedAt": "2026-12-19",
       "version": 2,
       "fusion": {
         "grade": 2,
@@ -1900,14 +1900,14 @@
     "painLevel": 0,
     "grade": 0,
     "aiConfidence": 97.1,
-    "lastVisit": "2026-12-15",
+    "lastVisit": "2026-12-20",
     "status": "confirmed",
     "modality": "xray",
     "scans": [
       {
         "id": "SCN-5240-01",
         "modality": "xray",
-        "date": "2026-12-15",
+        "date": "2026-12-20",
         "view": "AP",
         "region": "Bilateral Knee",
         "grade": 0,
@@ -1921,14 +1921,14 @@
     ],
     "timeline": [
       {
-        "date": "2026-12-15",
+        "date": "2026-12-20",
         "type": "report",
         "summary": "Report v1: Grade 0 OA (97.1%) — confirmed",
         "grade": 0,
         "confidence": 97.1
       },
       {
-        "date": "2026-12-15",
+        "date": "2026-12-20",
         "type": "diagnosis",
         "summary": "AI Classification: Grade 0 OA (97.1%)",
         "grade": 0,
@@ -1951,7 +1951,7 @@
       "modelUsed": "ConvNeXt-Tiny + Swin-Tiny",
       "doctorConfirmed": true,
       "doctorOverride": false,
-      "updatedAt": "2026-12-15",
+      "updatedAt": "2026-12-20",
       "version": 1
     }
   },
@@ -1966,14 +1966,14 @@
     "painLevel": 6,
     "grade": 3,
     "aiConfidence": 88.9,
-    "lastVisit": "2026-12-16",
+    "lastVisit": "2026-12-21",
     "status": "analyzed",
     "modality": "xray",
     "scans": [
       {
         "id": "SCN-5366-01",
         "modality": "xray",
-        "date": "2026-12-16",
+        "date": "2026-12-21",
         "view": "AP",
         "region": "Right Knee",
         "grade": 3,
@@ -1988,7 +1988,7 @@
       {
         "id": "SCN-5366-02",
         "modality": "xray",
-        "date": "2026-09-19",
+        "date": "2026-09-24",
         "view": "AP",
         "region": "Right Knee",
         "grade": 3,
@@ -2001,14 +2001,14 @@
     ],
     "timeline": [
       {
-        "date": "2026-12-16",
+        "date": "2026-12-21",
         "type": "diagnosis",
         "summary": "AI Classification: Grade 3 OA (88.9%) — pending review",
         "grade": 3,
         "confidence": 88.9
       },
       {
-        "date": "2026-09-19",
+        "date": "2026-09-24",
         "type": "diagnosis",
         "summary": "AI Classification: Grade 3 OA (87.4%)",
         "grade": 3,
@@ -2031,7 +2031,7 @@
       "modelUsed": "DenseNet201 + ResNet50 + VGG19-BN",
       "doctorConfirmed": false,
       "doctorOverride": false,
-      "updatedAt": "2026-12-16",
+      "updatedAt": "2026-12-21",
       "version": 1
     }
   },
@@ -2046,14 +2046,14 @@
     "painLevel": 3,
     "grade": 1,
     "aiConfidence": 77.6,
-    "lastVisit": "2026-12-17",
+    "lastVisit": "2026-12-22",
     "status": "flagged",
     "modality": "xray",
     "scans": [
       {
         "id": "SCN-5479-01",
         "modality": "xray",
-        "date": "2026-12-17",
+        "date": "2026-12-22",
         "view": "AP",
         "region": "Left Knee",
         "grade": 1,
@@ -2068,12 +2068,12 @@
     ],
     "timeline": [
       {
-        "date": "2026-12-17",
+        "date": "2026-12-22",
         "type": "note",
         "summary": "Flagged: Borderline G1/G2 lipping — review required."
       },
       {
-        "date": "2026-12-17",
+        "date": "2026-12-22",
         "type": "diagnosis",
         "summary": "AI Classification: Grade 1 OA (77.6%)",
         "grade": 1,
@@ -2096,7 +2096,7 @@
       "modelUsed": "EfficientNet-B3",
       "doctorConfirmed": false,
       "doctorOverride": false,
-      "updatedAt": "2026-12-17",
+      "updatedAt": "2026-12-22",
       "version": 1,
       "clinicalNotes": [
         {
@@ -2118,7 +2118,7 @@
               "url": "https://www.nice.org.uk/guidance/ng226"
             }
           ],
-          "generatedAt": "2026-12-17T09:30:00.000Z"
+          "generatedAt": "2026-12-22T09:30:00.000Z"
         }
       ]
     }
@@ -2134,14 +2134,14 @@
     "painLevel": 6,
     "grade": 3,
     "aiConfidence": 90.8,
-    "lastVisit": "2026-12-18",
+    "lastVisit": "2026-12-23",
     "status": "confirmed",
     "modality": "mri",
     "scans": [
       {
         "id": "SCN-5591-01",
         "modality": "mri",
-        "date": "2026-12-18",
+        "date": "2026-12-23",
         "view": "Sagittal",
         "region": "Left Knee",
         "grade": 3,
@@ -2161,7 +2161,7 @@
       {
         "id": "SCN-5591-02",
         "modality": "xray",
-        "date": "2026-08-18",
+        "date": "2026-08-23",
         "view": "AP",
         "region": "Left Knee",
         "grade": 2,
@@ -2174,14 +2174,14 @@
     ],
     "timeline": [
       {
-        "date": "2026-12-18",
+        "date": "2026-12-23",
         "type": "report",
         "summary": "Report v2: Grade 3 OA (90.8%) — doctor override",
         "grade": 3,
         "confidence": 90.8
       },
       {
-        "date": "2026-08-18",
+        "date": "2026-08-23",
         "type": "diagnosis",
         "summary": "AI Classification: Grade 2 OA (86.1%)",
         "grade": 2,
@@ -2204,7 +2204,7 @@
       "modelUsed": "MACS-Net + DeiT-S",
       "doctorConfirmed": true,
       "doctorOverride": true,
-      "updatedAt": "2026-12-18",
+      "updatedAt": "2026-12-23",
       "version": 2,
       "overrideNotes": "Subchondral cyst and meniscal extrusion warrant Grade 3 classification."
     }

@@ -143,6 +143,7 @@ export type XrayPredictResponse = {
   gradcam_base64: string | null;
   models_used: string[];
   model_count?: number;
+  failed_models?: { model_id: string; display_name: string }[];
   ensemble_display_name?: string;
   feedback?: FeedbackBundle;
   model_flops?: ModelFlopsMap;
@@ -380,6 +381,8 @@ export type ClinicalNoteResponse = {
   config: ClinicalNoteConfig;
 };
 
+const PREDICT_TIMEOUT_MS = 180_000;
+
 function postFormWithProgress<T>(
   url: string,
   form: FormData,
@@ -388,6 +391,7 @@ function postFormWithProgress<T>(
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", url);
+    xhr.timeout = PREDICT_TIMEOUT_MS;
 
     xhr.upload.onprogress = (event) => {
       if (!onUploadProgress || !event.lengthComputable) return;
@@ -399,7 +403,7 @@ function postFormWithProgress<T>(
       try {
         payload = JSON.parse(xhr.responseText);
       } catch {
-        payload = { detail: xhr.statusText || "Request failed" };
+        payload = { detail: "Analysis could not be completed. Please try again." };
       }
       if (xhr.status >= 200 && xhr.status < 300) {
         resolve(payload as T);
@@ -411,11 +415,14 @@ function postFormWithProgress<T>(
         "detail" in payload &&
         typeof (payload as { detail: unknown }).detail === "string"
           ? (payload as { detail: string }).detail
-          : "Request failed";
+          : "Analysis could not be completed. Please try again.";
       reject(new Error(detail));
     };
 
-    xhr.onerror = () => reject(new Error("Network error while uploading to backbone"));
+    xhr.ontimeout = () =>
+      reject(new Error("Analysis timed out. Please check your connection or switch to Local Models in Settings."));
+    xhr.onerror = () =>
+      reject(new Error("Could not connect to the KneeXpert analysis service. Make sure the app backend is running."));
     xhr.send(form);
   });
 }
@@ -435,10 +442,188 @@ export async function checkBackboneHealth(): Promise<boolean> {
   return h?.status === "healthy";
 }
 
+export type ModelSourceMode = "huggingface" | "auto" | "local";
+
+export type ModelDownloadState = {
+  running: boolean;
+  completed: number;
+  total: number;
+  current_file: string | null;
+  downloaded: string[];
+  failed: { file: string; error: string }[];
+  error: string | null;
+};
+
+export type ModelInventoryItem = {
+  subdir: "xray" | "mri";
+  filename: string;
+  downloaded: boolean;
+  size_mb: number | null;
+};
+
+export type ModelConfigResponse = {
+  model_source: ModelSourceMode;
+  hf_model_repo: string;
+  download: ModelDownloadState;
+  inventory: {
+    total: number;
+    downloaded: number;
+    all_downloaded: boolean;
+    items: ModelInventoryItem[];
+  };
+};
+
+export async function fetchModelConfig(): Promise<ModelConfigResponse | null> {
+  try {
+    const res = await fetch(`${API_BASE}/api/models/config`);
+    if (!res.ok) return null;
+    return res.json() as Promise<ModelConfigResponse>;
+  } catch {
+    return null;
+  }
+}
+
+export async function updateModelConfig(
+  modelSource: ModelSourceMode,
+  downloadMissing = false,
+): Promise<ModelConfigResponse> {
+  const res = await fetch(`${API_BASE}/api/models/config`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ model_source: modelSource, download_missing: downloadMissing }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: res.statusText }));
+    throw new Error(typeof err.detail === "string" ? err.detail : "Failed to update model config");
+  }
+  return res.json() as Promise<ModelConfigResponse>;
+}
+
+export async function fetchModelDownloadStatus(): Promise<Pick<ModelConfigResponse, "download" | "inventory"> | null> {
+  try {
+    const res = await fetch(`${API_BASE}/api/models/download/status`);
+    if (!res.ok) return null;
+    return res.json() as Promise<Pick<ModelConfigResponse, "download" | "inventory">>;
+  } catch {
+    return null;
+  }
+}
+
+export async function triggerLocalModelDownload(
+  filenames?: string[],
+): Promise<Pick<ModelConfigResponse, "download" | "inventory">> {
+  const res = await fetch(`${API_BASE}/api/models/download`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ filenames: filenames?.length ? filenames : null }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: res.statusText }));
+    throw new Error(typeof err.detail === "string" ? err.detail : "Failed to start model download");
+  }
+  return res.json() as Promise<Pick<ModelConfigResponse, "download" | "inventory">>;
+}
+
+export async function syncPatientsToDb<T>(patients: T[]): Promise<T[] | null> {
+  try {
+    const res = await fetch(`${API_BASE}/api/patients/sync`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ patients }),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { patients?: T[] };
+    return Array.isArray(data.patients) ? data.patients : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function savePatientToDb<T extends { id: string }>(patient: T): Promise<void> {
+  try {
+    await fetch(`${API_BASE}/api/patients/${encodeURIComponent(patient.id)}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patient),
+    });
+  } catch {
+    // Offline fallback: localStorage still holds the update
+  }
+}
+
+export type LlmProviderMode = "auto" | "huggingface" | "ollama";
+
+export type LlmInstallState = {
+  running: boolean;
+  stage: string;
+  message: string;
+  ready: boolean;
+  error: string | null;
+};
+
+export type LlmConfigResponse = {
+  llm_provider: LlmProviderMode;
+  active_provider: "huggingface" | "ollama" | null;
+  hf_llm_model: string;
+  hf_token_configured: boolean;
+  available: boolean;
+  model_present: boolean;
+  error: string | null;
+  setup?: LlmInstallState;
+};
+
+export async function triggerLocalLlmInstall(): Promise<{ setup: LlmInstallState }> {
+  const res = await fetch(`${API_BASE}/api/llm/install`, { method: "POST" });
+  if (!res.ok) throw new Error("Could not start local Meditron setup.");
+  return res.json() as Promise<{ setup: LlmInstallState }>;
+}
+
+export async function fetchLocalLlmInstallStatus(): Promise<{
+  setup: LlmInstallState;
+  available: boolean;
+  model_present: boolean;
+  error: string | null;
+} | null> {
+  try {
+    const res = await fetch(`${API_BASE}/api/llm/install/status`);
+    if (!res.ok) return null;
+    return res.json();
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchLlmConfig(): Promise<LlmConfigResponse | null> {
+  try {
+    const res = await fetch(`${API_BASE}/api/llm/config`);
+    if (!res.ok) return null;
+    return res.json() as Promise<LlmConfigResponse>;
+  } catch {
+    return null;
+  }
+}
+
+export async function updateLlmConfig(payload: {
+  llm_provider?: LlmProviderMode;
+  hf_llm_model?: string;
+  hf_token?: string;
+}): Promise<LlmConfigResponse> {
+  const res = await fetch(`${API_BASE}/api/llm/config`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: res.statusText }));
+    throw new Error(typeof err.detail === "string" ? err.detail : "Failed to update clinical note AI settings");
+  }
+  return res.json() as Promise<LlmConfigResponse>;
+}
+
 /** Run all available X-ray models when modelNames is omitted or "all". */
 export async function predictXray(
   file: File,
-  modelNames = "all",
+  modelNames = "default",
   onUploadProgress?: UploadProgressHandler,
 ): Promise<XrayPredictResponse> {
   const form = new FormData();
@@ -473,14 +658,27 @@ export async function predictMriSample(threshold?: number): Promise<MriPredictRe
   const form = new FormData();
   if (threshold != null) form.append("threshold", String(threshold));
 
-  const res = await fetch(`${API_BASE}/api/mri/predict/sample`, {
-    method: "POST",
-    body: form,
-  });
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), PREDICT_TIMEOUT_MS);
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}/api/mri/predict/sample`, {
+      method: "POST",
+      body: form,
+      signal: controller.signal,
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") {
+      throw new Error("MRI analysis timed out. Please try again or download MRI models locally in Settings.");
+    }
+    throw new Error("Could not connect to the KneeXpert analysis service. Make sure the app backend is running.");
+  } finally {
+    window.clearTimeout(timer);
+  }
 
   if (!res.ok) {
-    const err = await res.json().catch(() => ({ detail: res.statusText }));
-    throw new Error(typeof err.detail === "string" ? err.detail : "MRI sample prediction failed");
+    const err = await res.json().catch(() => ({ detail: "MRI analysis could not be completed." }));
+    throw new Error(typeof err.detail === "string" ? err.detail : "MRI analysis could not be completed.");
   }
 
   return res.json() as Promise<MriPredictResponse>;

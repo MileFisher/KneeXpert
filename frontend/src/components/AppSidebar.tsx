@@ -136,7 +136,7 @@ function SidebarContent({ collapsed, onNavigate, onToggle }: { collapsed: boolea
             </div>
             {!collapsed && (
               <div className="flex-1 min-w-0 text-left">
-                <p className="text-xs font-medium text-sidebar-accent-foreground truncate">Dr. Quốc Châu</p>
+                <p className="text-xs font-medium text-sidebar-accent-foreground truncate">Dr. KneeXpert</p>
                 <p className="text-[10px] text-sidebar-foreground/60 truncate">Radiologist</p>
               </div>
             )}

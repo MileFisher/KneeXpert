@@ -157,28 +157,43 @@ def discover_models() -> dict[str, dict]:
 
 MODELS_CONFIG: dict[str, dict] = discover_models()
 
-_env_ensemble = os.getenv("DEFAULT_XRAY_ENSEMBLE")
-if _env_ensemble:
-    DEFAULT_ENSEMBLE_MODELS = [
-        m.strip() for m in _env_ensemble.split(",") if m.strip() in MODELS_CONFIG
-    ]
-else:
-    DEFAULT_ENSEMBLE_MODELS = [
-        m for m in [
-            "densenet201_deep_mlp_v2",
-            "resnet50_deep_mlp",
-            "vgg19_batch_normalised",
-        ] if m in MODELS_CONFIG
-    ] or list(MODELS_CONFIG.keys())[:3]
+FAST_DEFAULT_ENSEMBLE = (
+    "efficientnet_b3_weighted_smoothed",
+    "densenet201_weighted_smoothed",
+    "resnet50_weighted_smoothed",
+)
 
 
 def all_available_model_ids() -> list[str]:
+    MODELS_CONFIG.clear()
     MODELS_CONFIG.update(discover_models())
     return [
         name
         for name, cfg in MODELS_CONFIG.items()
         if model_is_available("xray", cfg["weights_file"], XRAY_WEIGHTS)
     ]
+
+
+def get_default_xray_models() -> list[str]:
+    """Return the active default X-ray model list.
+
+    - In `local` mode: use every locally installed model so user-selected downloads run.
+    - In `huggingface`/`auto` mode: use the lightweight 3-model ensemble (~200 MB total)
+      instead of downloading all 13 checkpoints (~3.4 GB) on the first click.
+    """
+    available = all_available_model_ids()
+    env_ens = os.getenv("DEFAULT_XRAY_ENSEMBLE", "").strip()
+    if env_ens:
+        chosen = [m.strip() for m in env_ens.split(",") if m.strip() in available]
+        if chosen:
+            return chosen
+    if get_model_source() == "local":
+        return available
+    fast = [m for m in FAST_DEFAULT_ENSEMBLE if m in available]
+    return fast or available[:3]
+
+
+DEFAULT_ENSEMBLE_MODELS = get_default_xray_models()
 
 
 class ModelLoader:

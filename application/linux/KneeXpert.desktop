@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=KneeXpert
+Comment=Knee Osteoarthritis Clinical Diagnostics Desktop App
+Exec=sh -c '"$(dirname "%k")/KneeXpert.sh"'
+Icon=applications-science
+Terminal=true
+Categories=Science;MedicalSoftware;

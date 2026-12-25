@@ -86,7 +86,7 @@ async function analyzeXray(
   region: string,
   view: string,
 ): Promise<BatchModalityResult> {
-  const data = await predictXray(file, "all", pct => {
+  const data = await predictXray(file, "default", pct => {
     void pct;
   });
   const parsed = xrayResponseToResult(data);

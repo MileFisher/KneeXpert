@@ -109,6 +109,12 @@ Test data*/
 *.npy
 *.hdf5
 *.cache
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.pid
 
 # === Claude Code / AI assistant (kept local, never committed) ===
 CLAUDE.md

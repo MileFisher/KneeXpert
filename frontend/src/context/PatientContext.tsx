@@ -10,6 +10,7 @@ import {
   type SignedClinicalNote,
 } from "@/data/patients";
 import type { FusionResult } from "@/lib/diagnosticApi";
+import { savePatientToDb, syncPatientsToDb } from "@/lib/diagnosticApi";
 import { loadPatients, savePatients } from "@/lib/patientStorage";
 
 export type ConfirmDiagnosisPayload = {
@@ -104,6 +105,20 @@ export function PatientProvider({ children }: { children: ReactNode }) {
   });
 
   useEffect(() => {
+    let active = true;
+    void syncPatientsToDb(patients).then(synced => {
+      if (active && synced && synced.length > 0) {
+        setPatients(synced.map(hydratePatient));
+      }
+    });
+    return () => {
+      active = false;
+    };
+    // Initial sync with backend SQLite on mount only
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
     savePatients(patients);
   }, [patients]);
 
@@ -153,6 +168,7 @@ export function PatientProvider({ children }: { children: ReactNode }) {
       report: null,
     };
     setPatients(prev => [newPatient, ...prev]);
+    void savePatientToDb(newPatient);
     return id;
   }, []);
 
@@ -182,7 +198,7 @@ export function PatientProvider({ children }: { children: ReactNode }) {
           updatedAt: today,
           version: Math.max(1, (p.report?.version ?? 0)),
         };
-        return {
+        const updated: Patient = {
           ...p,
           grade: payload.grade,
           aiConfidence: payload.aiConfidence,
@@ -200,6 +216,8 @@ export function PatientProvider({ children }: { children: ReactNode }) {
             ...p.timeline.filter(t => t.type !== "diagnosis" || !t.summary.startsWith("AI Classification")),
           ],
         };
+        void savePatientToDb(updated);
+        return updated;
       }),
     );
   }, []);
@@ -238,7 +256,7 @@ export function PatientProvider({ children }: { children: ReactNode }) {
         const summary = payload.doctorOverride
           ? `Report v${nextVersion}: Grade ${finalGrade} OA (${payload.aiConfidence.toFixed(1)}%) — doctor override`
           : `Report v${nextVersion}: Grade ${finalGrade} OA (${payload.aiConfidence.toFixed(1)}%) — confirmed`;
-        return {
+        const updated: Patient = {
           ...p,
           grade: finalGrade,
           aiConfidence: payload.aiConfidence,
@@ -250,6 +268,8 @@ export function PatientProvider({ children }: { children: ReactNode }) {
             ...p.timeline,
           ],
         };
+        void savePatientToDb(updated);
+        return updated;
       }),
     );
   }, []);
@@ -267,7 +287,9 @@ export function PatientProvider({ children }: { children: ReactNode }) {
       setPatients(prev =>
         prev.map(p => {
           if (p.id !== patientId || !p.report) return p;
-          return { ...p, report: applyNoteSignOff(p.report, note) };
+          const updated = { ...p, report: applyNoteSignOff(p.report, note) };
+          void savePatientToDb(updated);
+          return updated;
         }),
       );
     },

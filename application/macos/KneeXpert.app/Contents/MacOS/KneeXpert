@@ -1,0 +1,171 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Finder launches apps with a minimal PATH; include Homebrew, Python, Conda, and uv paths.
+export PATH="/opt/homebrew/bin:/usr/local/bin:/Library/Frameworks/Python.framework/Versions/3.13/bin:/Library/Frameworks/Python.framework/Versions/3.12/bin:/Library/Frameworks/Python.framework/Versions/3.11/bin:$HOME/.local/bin:$HOME/.cargo/bin:/opt/anaconda3/bin:$PATH"
+
+APP_PATH_FILE="${HOME}/.kneexpert/app_path"
+CANDIDATE_ROOT="$(cd "$(dirname "$0")/../../../../.." 2>/dev/null && pwd || true)"
+REPO_ROOT=""
+
+if [[ -n "$CANDIDATE_ROOT" && -f "${CANDIDATE_ROOT}/backend/app.py" ]]; then
+  REPO_ROOT="$CANDIDATE_ROOT"
+elif [[ -f "$APP_PATH_FILE" ]]; then
+  SAVED_ROOT="$(head -n 1 "$APP_PATH_FILE" | tr -d '\r')"
+  [[ -f "${SAVED_ROOT}/backend/app.py" ]] && REPO_ROOT="$SAVED_ROOT"
+fi
+
+if [[ -z "$REPO_ROOT" ]]; then
+  PICKED=""
+  if [[ -t 0 ]]; then
+    echo "[KneeXpert] Could not locate your KneeXpert folder automatically."
+    read -r -p "Enter path to your KneeXpert folder: " PICKED
+    PICKED="${PICKED/#\~/$HOME}"
+  else
+    PICKED="$(osascript -e 'POSIX path of (choose folder with prompt "Select your KneeXpert folder:")' 2>/dev/null || true)"
+    PICKED="${PICKED%/}"
+  fi
+  if [[ -n "$PICKED" && -f "${PICKED}/backend/app.py" ]]; then
+    mkdir -p "$(dirname "$APP_PATH_FILE")"
+    printf '%s\n' "$PICKED" >"$APP_PATH_FILE"
+    REPO_ROOT="$PICKED"
+  else
+    echo "KneeXpert folder not found (expected backend/app.py). Run ./scripts/setup.sh to set the app location." >&2
+    osascript -e 'display dialog "Could not find KneeXpert (backend/app.py). Run scripts/setup.sh or select the extracted KneeXpert folder." buttons {"OK"} default button 1 with title "KneeXpert" with icon caution' >/dev/null 2>&1 || true
+    exit 1
+  fi
+fi
+
+BACKEND_DIR="${REPO_ROOT}/backend"
+VENV_PY="${BACKEND_DIR}/.venv/bin/python"
+PID_FILE="${BACKEND_DIR}/data/kneexpert.pid"
+LOG_FILE="${BACKEND_DIR}/data/kneexpert.log"
+PORT="${PORT:-9000}"
+URL="http://localhost:${PORT}/?mode=desktop"
+
+open_window() {
+  for app in "Google Chrome" "Microsoft Edge" "Brave Browser" "Chromium"; do
+    if [[ -d "/Applications/${app}.app" ]]; then
+      open -na "$app" --args "--app=${URL}"
+      return 0
+    fi
+  done
+  open "$URL"
+}
+
+# If already running and healthy, just open the desktop window immediately.
+if curl -sf "http://127.0.0.1:${PORT}/health" >/dev/null 2>&1; then
+  open_window
+  exit 0
+fi
+
+# Clean up any stale/unhealthy KneeXpert server still holding the port.
+stop_stale_server() {
+  if [[ -f "$PID_FILE" ]]; then
+    local old_pid
+    old_pid="$(cat "$PID_FILE" 2>/dev/null || true)"
+    if [[ -n "$old_pid" ]] && kill -0 "$old_pid" >/dev/null 2>&1; then
+      kill "$old_pid" >/dev/null 2>&1 || true
+    fi
+    rm -f "$PID_FILE"
+  fi
+  if command -v lsof >/dev/null 2>&1; then
+    for pid in $(lsof -tiTCP:"${PORT}" -sTCP:LISTEN 2>/dev/null || true); do
+      if ps -ww -p "$pid" -o command= 2>/dev/null | grep -q "uvicorn app:app"; then
+        kill "$pid" >/dev/null 2>&1 || true
+      fi
+    done
+  fi
+  sleep 0.5
+}
+
+# First-time setup: if .venv is missing and launched from Finder (no TTY), open Terminal so user sees install progress.
+if [[ ! -x "$VENV_PY" ]] && [[ ! -t 1 ]] && [[ "${KNEEXPERT_IN_TERM:-0}" != "1" ]]; then
+  osascript -e "tell application \"Terminal\" to do script \"KNEEXPERT_IN_TERM=1 '$0'\"" -e 'tell application "Terminal" to activate'
+  exit 0
+fi
+
+cd "$REPO_ROOT"
+
+if [[ ! -x "$VENV_PY" ]]; then
+  PY_BIN=""
+  for cand in python3.11 python3.12 python3.13 python3; do
+    if command -v "$cand" >/dev/null 2>&1; then
+      PY_BIN="$(command -v "$cand")"
+      break
+    fi
+  done
+  if [[ -z "$PY_BIN" ]]; then
+    echo "Python 3.11+ is required for first-time setup. Install from https://www.python.org/downloads/ and reopen KneeXpert." >&2
+    osascript -e 'display dialog "Python 3.11+ is required for first-time setup. Install Python 3 from python.org and reopen KneeXpert." buttons {"OK"} default button 1 with title "KneeXpert" with icon caution' >/dev/null 2>&1 || true
+    exit 1
+  fi
+  echo "[KneeXpert] First-time setup: creating local Python environment (no Docker required)..."
+  "$PY_BIN" -m venv "${BACKEND_DIR}/.venv"
+  if command -v uv >/dev/null 2>&1; then
+    uv pip install --python "$VENV_PY" -r "${BACKEND_DIR}/requirements.txt"
+  else
+    "$VENV_PY" -m pip install --upgrade pip
+    "$VENV_PY" -m pip install --default-timeout=120 --retries 10 -r "${BACKEND_DIR}/requirements.txt"
+  fi
+fi
+
+# Build frontend/dist only if missing (submission zip already includes prebuilt frontend/dist).
+if [[ ! -f "${REPO_ROOT}/frontend/dist/index.html" ]]; then
+  if command -v npm >/dev/null 2>&1; then
+    echo "[KneeXpert] Building frontend bundle..."
+    (cd "${REPO_ROOT}/frontend" && npm install --legacy-peer-deps && npm run build)
+  else
+    echo "Prebuilt frontend/dist is missing and npm is not installed." >&2
+    exit 1
+  fi
+fi
+
+mkdir -p "${BACKEND_DIR}/data"
+export MODEL_SOURCE="${MODEL_SOURCE:-huggingface}"
+
+# Auto-start free local Ollama if installed so Meditron3-8B clinical notes work offline.
+if command -v ollama >/dev/null 2>&1 && ! curl -sf "http://127.0.0.1:11434/api/tags" >/dev/null 2>&1; then
+  nohup ollama serve >/dev/null 2>&1 &
+fi
+
+stop_stale_server
+
+if command -v lsof >/dev/null 2>&1; then
+  BUSY_PID="$(lsof -tiTCP:"${PORT}" -sTCP:LISTEN 2>/dev/null | head -n 1 || true)"
+  if [[ -n "$BUSY_PID" ]]; then
+    echo "Port ${PORT} is already in use by another process (PID ${BUSY_PID}). Close it or run with PORT=9001." >&2
+    osascript -e "display dialog \"Port ${PORT} is already in use by another app (PID ${BUSY_PID}). Close it and reopen KneeXpert.\" buttons {\"OK\"} default button 1 with title \"KneeXpert\" with icon stop" >/dev/null 2>&1 || true
+    exit 1
+  fi
+fi
+
+# Start single-process FastAPI (serves both API and UI on localhost:9000).
+(
+  cd "$BACKEND_DIR"
+  nohup "$VENV_PY" -m uvicorn app:app --host 127.0.0.1 --port "$PORT" >"$LOG_FILE" 2>&1 &
+  echo $! >"$PID_FILE"
+)
+SERVER_PID="$(cat "$PID_FILE" 2>/dev/null || true)"
+
+echo "[KneeXpert] Starting local desktop service..."
+ready=0
+for _ in $(seq 1 45); do
+  if curl -sf "http://127.0.0.1:${PORT}/health" >/dev/null 2>&1; then
+    ready=1
+    break
+  fi
+  if [[ -n "$SERVER_PID" ]] && ! kill -0 "$SERVER_PID" >/dev/null 2>&1; then
+    break
+  fi
+  sleep 1
+done
+
+if [[ "$ready" -ne 1 ]]; then
+  echo "KneeXpert failed to start. Recent log (${LOG_FILE}):" >&2
+  tail -n 15 "$LOG_FILE" >&2 || true
+  osascript -e "display dialog \"KneeXpert failed to start. See log at ${LOG_FILE}\" buttons {\"OK\"} default button 1 with title \"KneeXpert\" with icon stop" >/dev/null 2>&1 || true
+  exit 1
+fi
+
+open_window

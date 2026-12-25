@@ -74,10 +74,10 @@ curl -s https://huggingface.co/api/models/qchau/kneexpert-models | python3 -c "i
 
 ## 3. Create a Clean Submission Zip
 
-Run from the parent directory of `KneeXpert/` to create `~/Downloads/KneeXpert.zip` with no `.git`, `.env` secrets, dependencies, build artifacts, caches, dev notes, or local weights:
+Build `frontend/dist` first (so recipients need zero Node.js to run the no-Docker Desktop App), then run from the parent directory of `KneeXpert/` to create `~/Downloads/KneeXpert.zip`:
 
 ```bash
-cd /Users/chou/Study/TDTU/NCKH-2526/source/project-app && rm -f ~/Downloads/KneeXpert.zip && zip -r ~/Downloads/KneeXpert.zip KneeXpert \
+cd frontend && npm run build && cd ../.. && rm -f ~/Downloads/KneeXpert.zip && zip -r ~/Downloads/KneeXpert.zip KneeXpert \
   -x "KneeXpert/.git/*" \
      "*/node_modules/*" \
      "*/.venv/*" \
@@ -88,7 +88,6 @@ cd /Users/chou/Study/TDTU/NCKH-2526/source/project-app && rm -f ~/Downloads/Knee
      "*/.mypy_cache/*" \
      "*/.ruff_cache/*" \
      "*/.ipynb_checkpoints/*" \
-     "KneeXpert/frontend/dist/*" \
      "KneeXpert/backend/rag/index/*" \
      "KneeXpert/backend/rag/trulens/*" \
      "KneeXpert/backend/rag/eval/results/*" \
@@ -98,6 +97,7 @@ cd /Users/chou/Study/TDTU/NCKH-2526/source/project-app && rm -f ~/Downloads/Knee
      "KneeXpert/DEV.md" \
      "KneeXpert/SECTION_4_3_KNEEXPERT_SYSTEM.md" \
      "*.pth" "*.pt" "*.safetensors" "*.ckpt" "*.h5" "*.keras" "*.onnx" "*.pb" "*.tflite" "*.mlmodel" \
+     "*.db" "*.db-wal" "*.db-shm" "*.sqlite" "*.sqlite3" "*.pid" "*.log" \
      "*.nii" "*.nii.gz" "*.dcm" "*.dicom" \
      "*.DS_Store" \
      "*/CLAUDE.md" "KneeXpert/CLAUDE.md" "KneeXpert/CLAUDE.local.md" "KneeXpert/.claude/*" "KneeXpert/.mcp.json"

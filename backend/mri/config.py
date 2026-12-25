@@ -34,6 +34,13 @@ DROP_PATH_RATE = float(os.getenv("MRI_DROP_PATH_RATE", "0.15"))
 # DeiT was trained with MACS-cleaned input in the proposed (online) configuration.
 PIPELINE_MODE = os.getenv("MRI_PIPELINE_MODE", "online")
 
-# Pre-loaded dev sample (skip client upload during testing)
+# Pre-loaded sample MRI (checks backend/data/samples and repo-level test-data/)
+REPO_ROOT = BACKBONE_ROOT.parent
 SAMPLE_MRI_FILENAME = os.getenv("MRI_SAMPLE_FILENAME", "Effusion.nii.gz")
-SAMPLE_MRI_PATH = SAMPLES_DIR / SAMPLE_MRI_FILENAME
+_SAMPLE_CANDIDATES = (
+    SAMPLES_DIR / SAMPLE_MRI_FILENAME,
+    SAMPLES_DIR / "mri" / SAMPLE_MRI_FILENAME,
+    REPO_ROOT / "test-data" / SAMPLE_MRI_FILENAME,
+    BACKBONE_ROOT / "test-data" / SAMPLE_MRI_FILENAME,
+)
+SAMPLE_MRI_PATH = next((p for p in _SAMPLE_CANDIDATES if p.is_file()), _SAMPLE_CANDIDATES[0])

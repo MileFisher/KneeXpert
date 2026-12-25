@@ -30,9 +30,20 @@ from rag.config import (
     rag_corpus_chunk_count,
     rag_index_ready,
 )
+from rag.ollama_client import (
+    get_hf_llm_base_url,
+    get_hf_llm_model,
+    get_hf_token,
+    get_llm_provider,
+)
 from rag.trulens_layer import trulens_status
 
 _probe_cache: dict[str, Any] = {"at": 0.0, "value": None}
+
+
+def invalidate_probe_cache() -> None:
+    _probe_cache["at"] = 0.0
+    _probe_cache["value"] = None
 
 
 def _hf_cache_dir_name(repo_id: str) -> str:
@@ -74,10 +85,30 @@ async def probe_llm(force: bool = False) -> dict[str, Any]:
     if not force and cached is not None and fresh:
         return dict(cached)
 
+    pref = get_llm_provider()
+    hf_tok = get_hf_token()
+
+    if pref == "huggingface":
+        result = {
+            "available": bool(hf_tok),
+            "model_present": bool(hf_tok),
+            "models": [get_hf_llm_model()] if hf_tok else [],
+            "provider": "huggingface",
+            "model": get_hf_llm_model(),
+            "base_url": get_hf_llm_base_url(),
+            "error": None if hf_tok else "Add a Hugging Face token in Settings → System to use Hugging Face Inference.",
+        }
+        _probe_cache["at"] = now
+        _probe_cache["value"] = result
+        return dict(result)
+
     result: dict[str, Any] = {
         "available": False,
         "model_present": False,
         "models": [],
+        "provider": "ollama",
+        "model": OLLAMA_MODEL,
+        "base_url": OLLAMA_BASE_URL,
         "error": None,
     }
     try:
@@ -95,8 +126,21 @@ async def probe_llm(force: bool = False) -> dict[str, Any]:
             name == OLLAMA_MODEL or name.startswith(f"{OLLAMA_MODEL}:")
             for name in names
         )
-    except (httpx.HTTPError, ValueError, KeyError) as e:
-        result["error"] = f"{type(e).__name__}: {e}"
+        if not result["model_present"]:
+            result["error"] = f"Ollama is running, but '{OLLAMA_MODEL}' is not installed yet. Click Setup Local Meditron to download it."
+    except (httpx.HTTPError, ValueError, KeyError):
+        if pref == "auto" and hf_tok:
+            result.update({
+                "available": True,
+                "model_present": True,
+                "models": [get_hf_llm_model()],
+                "provider": "huggingface",
+                "model": get_hf_llm_model(),
+                "base_url": get_hf_llm_base_url(),
+                "error": None,
+            })
+        else:
+            result["error"] = "Local Meditron3-8B (Ollama) is not running. Click Start / Setup Local Meditron to launch it."
 
     _probe_cache["at"] = now
     _probe_cache["value"] = result
@@ -119,10 +163,14 @@ async def rag_health() -> dict[str, Any]:
         "rag_chunk_count": chunk_count,
         "rag_models_cached": cached,
         "rag_models_ready": all(cached.values()),
+        "llm_provider": llm.get("provider", get_llm_provider()),
+        "llm_provider_setting": get_llm_provider(),
+        "hf_llm_model": get_hf_llm_model(),
+        "hf_token_configured": bool(get_hf_token()),
         "llm_available": llm["available"],
-        "llm_model": OLLAMA_MODEL,
+        "llm_model": llm.get("model", OLLAMA_MODEL),
         "llm_model_present": llm["model_present"],
-        "llm_base_url": OLLAMA_BASE_URL,
+        "llm_base_url": llm.get("base_url", OLLAMA_BASE_URL),
         "llm_error": llm["error"],
         **trulens_status(),
     }

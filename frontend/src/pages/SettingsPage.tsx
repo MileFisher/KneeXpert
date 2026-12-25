@@ -2,11 +2,29 @@ import { useCallback, useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { useTheme } from "@/components/ThemeProvider";
 import {
-  Bell, Shield, Monitor, Palette, Cpu, RefreshCw,
+  Bell, Shield, Monitor, Palette, Cpu, RefreshCw, Cloud, Download, Loader2, CheckCircle2,
   ToggleLeft, ToggleRight, Check, Lock, HardDrive, Trash2, BookOpen
 } from "lucide-react";
 import { resetTutorial } from "@/components/TutorialOverlay";
-import { fetchBackboneHealth, type BackboneHealth } from "@/lib/diagnosticApi";
+import { usePatients } from "@/context/PatientContext";
+import { getAppMode } from "@/lib/appMode";
+import {
+  fetchBackboneHealth,
+  fetchLlmConfig,
+  fetchLocalLlmInstallStatus,
+  fetchModelConfig,
+  fetchModelDownloadStatus,
+  triggerLocalLlmInstall,
+  triggerLocalModelDownload,
+  updateLlmConfig,
+  updateModelConfig,
+  type BackboneHealth,
+  type LlmConfigResponse,
+  type LlmInstallState,
+  type LlmProviderMode,
+  type ModelConfigResponse,
+  type ModelSourceMode,
+} from "@/lib/diagnosticApi";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
 
@@ -31,6 +49,9 @@ const tabs: { id: SettingsTab; label: string; icon: any }[] = [
 export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState<SettingsTab>("notifications");
   const { theme, setTheme } = useTheme();
+  const { patients } = usePatients();
+  const appMode = getAppMode();
+  const isDesktop = appMode === "desktop";
 
 
   // Notifications
@@ -47,23 +68,193 @@ export default function SettingsPage() {
 
   // System / live AI models
   const [health, setHealth] = useState<BackboneHealth | null>(null);
+  const [modelCfg, setModelCfg] = useState<ModelConfigResponse | null>(null);
+  const [llmCfg, setLlmCfg] = useState<LlmConfigResponse | null>(null);
+  const [llmInstall, setLlmInstall] = useState<LlmInstallState | null>(null);
+  const [hfModelInput, setHfModelInput] = useState("");
+  const [hfTokenInput, setHfTokenInput] = useState("");
+  const [savingLlm, setSavingLlm] = useState(false);
   const [loadingModels, setLoadingModels] = useState(false);
+  const [switchingSource, setSwitchingSource] = useState(false);
   const [showModelsDialog, setShowModelsDialog] = useState(false);
+  const [selectedToDownload, setSelectedToDownload] = useState<Set<string>>(new Set());
 
   const loadModels = useCallback(async () => {
     setLoadingModels(true);
     try {
-      setHealth(await fetchBackboneHealth());
+      const [h, cfg, llm] = await Promise.all([
+        fetchBackboneHealth(),
+        fetchModelConfig(),
+        fetchLlmConfig(),
+      ]);
+      setHealth(h);
+      setModelCfg(cfg);
+      setLlmCfg(llm);
+      if (llm?.setup) setLlmInstall(llm.setup);
+      if (llm?.hf_llm_model) setHfModelInput(llm.hf_llm_model);
     } finally {
       setLoadingModels(false);
     }
   }, []);
+
+  const handleSaveLlm = async (nextProvider?: LlmProviderMode) => {
+    setSavingLlm(true);
+    try {
+      const payload: { llm_provider?: LlmProviderMode; hf_llm_model?: string; hf_token?: string } = {};
+      if (nextProvider) payload.llm_provider = nextProvider;
+      if (hfModelInput.trim()) payload.hf_llm_model = hfModelInput.trim();
+      if (hfTokenInput.trim()) payload.hf_token = hfTokenInput.trim();
+      const updated = await updateLlmConfig(payload);
+      setLlmCfg(updated);
+      setHfTokenInput("");
+      setHealth(await fetchBackboneHealth());
+      if (updated.available) {
+        toast.success(`Clinical Note AI ready (${updated.active_provider === "huggingface" ? "Hugging Face" : "Ollama"})`);
+      } else {
+        toast.warning("Clinical Note AI updated", {
+          description: updated.error ?? "Provider is currently unreachable.",
+        });
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to update Clinical Note AI");
+    } finally {
+      setSavingLlm(false);
+    }
+  };
 
   useEffect(() => {
     if (activeTab === "system" && !health && !loadingModels) {
       void loadModels();
     }
   }, [activeTab, health, loadingModels, loadModels]);
+
+  const isLlmInstalling = Boolean(llmInstall?.running);
+  useEffect(() => {
+    if (!isLlmInstalling) return;
+    const timer = window.setInterval(async () => {
+      const st = await fetchLocalLlmInstallStatus();
+      if (!st) return;
+      setLlmInstall(st.setup);
+      if (!st.setup.running) {
+        if (st.setup.ready) {
+          toast.success("Local Meditron3-8B is ready (free & offline)");
+        } else if (st.setup.error) {
+          toast.error("Local Meditron setup failed", { description: st.setup.error });
+        }
+        void loadModels();
+      }
+    }, 2000);
+    return () => window.clearInterval(timer);
+  }, [isLlmInstalling, loadModels]);
+
+  const handleInstallLocalLlm = async () => {
+    try {
+      const res = await triggerLocalLlmInstall();
+      setLlmInstall(res.setup);
+      toast.info("Setting up free local Meditron3-8B...", {
+        description: res.setup.message,
+      });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not start local Meditron setup");
+    }
+  };
+
+  // Poll download progress while checkpoints are downloading to local disk
+  const isDownloading = Boolean(modelCfg?.download.running);
+  useEffect(() => {
+    if (!isDownloading) return;
+    const timer = window.setInterval(async () => {
+      const st = await fetchModelDownloadStatus();
+      if (!st) return;
+      setModelCfg(prev => (prev ? { ...prev, download: st.download, inventory: st.inventory } : prev));
+      if (!st.download.running) {
+        if (st.download.failed.length > 0) {
+          toast.error(`Model install finished with ${st.download.failed.length} error(s).`, {
+            description: st.download.failed[0]?.file,
+          });
+        } else {
+          toast.success(`Installed ${st.download.downloaded.length} model(s) locally`, {
+            description: `${st.inventory.downloaded}/${st.inventory.total} checkpoints now stored on disk.`,
+          });
+        }
+        setSelectedToDownload(new Set());
+        void loadModels();
+      }
+    }, 1500);
+    return () => window.clearInterval(timer);
+  }, [isDownloading, loadModels]);
+
+  const handleSelectModelSource = async (mode: ModelSourceMode) => {
+    if (!isDesktop) return;
+    setSwitchingSource(true);
+    try {
+      const updated = await updateModelConfig(mode, false);
+      setModelCfg(updated);
+      setHealth(await fetchBackboneHealth());
+      if (mode === "local") {
+        if (updated.inventory.downloaded === 0) {
+          toast.warning("Switched to Local Models (0 installed)", {
+            description: "Select models to download below so predictions can run locally.",
+          });
+          setShowModelsDialog(true);
+        } else if (!updated.inventory.all_downloaded) {
+          toast.info(`Switched to Local Models (${updated.inventory.downloaded}/${updated.inventory.total} installed)`, {
+            description: "You can download additional checkpoints anytime in Available Models.",
+          });
+        } else {
+          toast.success("Switched to Local Models", {
+            description: "All 15 checkpoints are already installed locally.",
+          });
+        }
+      } else {
+        toast.success("Switched to Hugging Face models", {
+          description: "Checkpoints load on demand from qchau/kneexpert-models.",
+        });
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to switch model source");
+    } finally {
+      setSwitchingSource(false);
+    }
+  };
+
+  const handleDownloadModels = async (filenames?: string[]) => {
+    if (!isDesktop) return;
+    try {
+      const res = await triggerLocalModelDownload(filenames);
+      setModelCfg(prev => (prev ? { ...prev, download: res.download, inventory: res.inventory } : prev));
+      if (res.download.total === 0) {
+        toast.info("Selected models are already downloaded locally.");
+      } else {
+        toast.info(`Installing ${res.download.total} model(s) locally...`, {
+          description: `Starting with ${res.download.current_file ?? "first checkpoint"}`,
+        });
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to start download");
+    }
+  };
+
+  const toggleModelSelection = (filename: string) => {
+    setSelectedToDownload(prev => {
+      const next = new Set(prev);
+      if (next.has(filename)) next.delete(filename);
+      else next.add(filename);
+      return next;
+    });
+  };
+
+  const activeSource: ModelSourceMode = isDesktop
+    ? (modelCfg?.model_source ?? (health?.model_source as ModelSourceMode | undefined) ?? "huggingface")
+    : "huggingface";
+  const inventoryItems = modelCfg?.inventory.items ?? [];
+  const inventoryByFile = new Map(inventoryItems.map(i => [i.filename, i]));
+  const missingFiles = inventoryItems.filter(i => !i.downloaded).map(i => i.filename);
+  const localDownloaded = modelCfg?.inventory.downloaded ?? 0;
+  const localTotal = modelCfg?.inventory.total ?? 15;
+  const downloadPct = modelCfg?.download.total
+    ? Math.round((modelCfg.download.completed / modelCfg.download.total) * 100)
+    : 0;
 
   const xrayCatalog = health?.model_catalog ?? [];
   const mriModels = [
@@ -233,7 +424,7 @@ export default function SettingsPage() {
                         {loadingModels
                           ? "Checking available models..."
                           : health
-                            ? `${xrayCatalog.length} X-Ray · ${readyMriCount}/${mriModels.length} MRI models (${health.model_source ?? "local"})`
+                            ? `${xrayCatalog.length} X-Ray · ${readyMriCount}/${mriModels.length} MRI models (${activeSource})`
                             : "Backend offline — start API to inspect models"}
                       </p>
                     </div>
@@ -248,10 +439,168 @@ export default function SettingsPage() {
                     </button>
                   </div>
 
+                  {/* Model Storage Source (Desktop: switch HF vs Local + auto-download; Web: persistent HF) */}
+                  <div className="p-3 rounded-lg border space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-medium">Model Storage</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          {isDesktop
+                            ? `Desktop mode · ${localDownloaded}/${localTotal} checkpoints stored locally`
+                            : "Web mode uses Hugging Face models persistently"}
+                        </p>
+                      </div>
+                      {isDesktop ? (
+                        <div className="flex items-center gap-1 bg-muted p-0.5 rounded-lg">
+                          <button
+                            disabled={switchingSource || !health}
+                            onClick={() => void handleSelectModelSource("huggingface")}
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors disabled:opacity-50 ${
+                              activeSource !== "local"
+                                ? "bg-background text-foreground shadow-sm"
+                                : "text-muted-foreground hover:text-foreground"
+                            }`}
+                          >
+                            <Cloud className="w-3.5 h-3.5" />Hugging Face
+                          </button>
+                          <button
+                            disabled={switchingSource || !health}
+                            onClick={() => void handleSelectModelSource("local")}
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors disabled:opacity-50 ${
+                              activeSource === "local"
+                                ? "bg-background text-foreground shadow-sm"
+                                : "text-muted-foreground hover:text-foreground"
+                            }`}
+                          >
+                            <Download className="w-3.5 h-3.5" />Local Models
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-primary/10 text-primary">
+                          <Cloud className="w-3.5 h-3.5" />Hugging Face (Persistent)
+                        </span>
+                      )}
+                    </div>
+
+                    {isDesktop && modelCfg?.download.running && (
+                      <div className="space-y-1.5 pt-1">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="inline-flex items-center gap-1.5 text-muted-foreground truncate">
+                            <Loader2 className="w-3 h-3 animate-spin text-primary flex-shrink-0" />
+                            Installing {modelCfg.download.current_file ?? "..."}
+                          </span>
+                          <span className="font-medium flex-shrink-0 ml-2">
+                            {modelCfg.download.completed}/{modelCfg.download.total} ({downloadPct}%)
+                          </span>
+                        </div>
+                        <div className="w-full h-1.5 rounded-full bg-muted overflow-hidden">
+                          <div
+                            className="h-full bg-primary transition-all"
+                            style={{ width: `${downloadPct}%` }}
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Clinical Note AI (LLM): Ollama local Meditron3-8B vs Hugging Face */}
+                  <div className="p-3 rounded-lg border space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <p className="text-sm font-medium">Clinical Note AI (Meditron / LLM)</p>
+                          {llmCfg && (
+                            <span
+                              className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${
+                                llmCfg.available ? "bg-success/10 text-success" : "bg-warning/10 text-warning"
+                              }`}
+                            >
+                              {llmCfg.available
+                                ? llmCfg.active_provider === "huggingface"
+                                  ? "Hugging Face Ready"
+                                  : "Ollama Ready"
+                                : "Offline / Setup Needed"}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          Use Hugging Face Inference (lightweight, 0 GB download) or local Ollama (`meditron3-8b`).
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1 bg-muted p-0.5 rounded-lg">
+                        {(
+                          [
+                            { id: "ollama", label: "Local Meditron (Free)" },
+                            { id: "auto", label: "Auto" },
+                            { id: "huggingface", label: "Hugging Face" },
+                          ] as const
+                        ).map(opt => (
+                          <button
+                            key={opt.id}
+                            disabled={savingLlm || !health}
+                            onClick={() => void handleSaveLlm(opt.id)}
+                            className={`px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors disabled:opacity-50 ${
+                              (llmCfg?.llm_provider ?? "ollama") === opt.id
+                                ? "bg-background text-foreground shadow-sm"
+                                : "text-muted-foreground hover:text-foreground"
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {(llmCfg?.llm_provider ?? "ollama") !== "huggingface" && !(llmCfg?.available && llmCfg?.model_present) && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                        <span className="text-xs text-muted-foreground">
+                          {isLlmInstalling ? llmInstall?.message : (llmInstall?.error ?? llmCfg?.error ?? "Local Meditron3-8B is not started or installed yet.")}
+                        </span>
+                        <button
+                          disabled={isLlmInstalling || !health}
+                          onClick={() => void handleInstallLocalLlm()}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 disabled:opacity-50"
+                        >
+                          {isLlmInstalling ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+                          {isLlmInstalling ? "Setting up..." : "Start / Install Local Meditron"}
+                        </button>
+                      </div>
+                    )}
+
+                    {(llmCfg?.llm_provider === "huggingface" || llmCfg?.llm_provider === "auto") && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                        <input
+                          value={hfModelInput}
+                          onChange={e => setHfModelInput(e.target.value)}
+                          placeholder="HF model (e.g. meta-llama/Llama-3.1-8B-Instruct)"
+                          className="px-3 py-1.5 rounded-md border bg-background text-xs focus:outline-none focus:ring-2 focus:ring-ring/20"
+                        />
+                        <div className="flex gap-1.5">
+                          <input
+                            type="password"
+                            value={hfTokenInput}
+                            onChange={e => setHfTokenInput(e.target.value)}
+                            placeholder={llmCfg?.hf_token_configured ? "HF token saved (enter to replace)" : "Paste Hugging Face token (hf_...)"}
+                            className="flex-1 min-w-0 px-3 py-1.5 rounded-md border bg-background text-xs focus:outline-none focus:ring-2 focus:ring-ring/20"
+                          />
+                          <button
+                            disabled={savingLlm || !health}
+                            onClick={() => void handleSaveLlm()}
+                            className="px-3 py-1.5 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 disabled:opacity-50"
+                          >
+                            Save
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                    {llmCfg?.error && (
+                      <p className="text-[11px] text-warning">{llmCfg.error}</p>
+                    )}
+                  </div>
+
                   {[
-                    { label: "Last Training", value: "2026-03-10" },
-                    { label: "Database", value: "2847 images · 24 patients" },
-                    { label: "Storage Used", value: "12.4 GB / 50 GB" },
+                    { label: "Runtime Mode", value: isDesktop ? "Desktop App" : "Web Browser" },
+                    { label: "Database", value: `SQLite (local) · ${patients.length} patients` },
                     { label: "API Status", value: health?.status === "healthy" ? "Operational" : loadingModels ? "Checking..." : "Offline" },
                   ].map(item => (
                     <div key={item.label} className="flex items-center justify-between p-3 rounded-lg border">
@@ -281,14 +630,14 @@ export default function SettingsPage() {
       </motion.div>
 
       <Dialog open={showModelsDialog} onOpenChange={setShowModelsDialog}>
-        <DialogContent className="max-w-2xl max-h-[80vh] flex flex-col">
+        <DialogContent className="max-w-2xl max-h-[85vh] flex flex-col">
           <DialogHeader>
             <div className="flex items-center justify-between gap-2 pr-6">
               <div>
                 <DialogTitle>Available AI Models</DialogTitle>
                 <DialogDescription>
                   {health
-                    ? `Source: ${health.model_source ?? "local"}${health.hf_model_repo ? ` · ${health.hf_model_repo}` : ""}`
+                    ? `Active source: ${activeSource} · ${localDownloaded}/${localTotal} installed locally${health.hf_model_repo ? ` · ${health.hf_model_repo}` : ""}`
                     : "Unable to reach backend API"}
                 </DialogDescription>
               </div>
@@ -302,28 +651,133 @@ export default function SettingsPage() {
             </div>
           </DialogHeader>
 
+          {/* Desktop selective download toolbar + live installing progress */}
+          {isDesktop && health && (
+            <div className="rounded-lg border bg-muted/30 p-3 space-y-2.5 flex-shrink-0">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <button
+                    disabled={isDownloading || missingFiles.length === 0}
+                    onClick={() => setSelectedToDownload(new Set(missingFiles))}
+                    className="px-2.5 py-1 rounded-md border bg-background text-xs font-medium hover:bg-muted disabled:opacity-40"
+                  >
+                    Select All Missing ({missingFiles.length})
+                  </button>
+                  {selectedToDownload.size > 0 && (
+                    <button
+                      disabled={isDownloading}
+                      onClick={() => setSelectedToDownload(new Set())}
+                      className="px-2 py-1 rounded-md text-xs text-muted-foreground hover:text-foreground"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    disabled={isDownloading || selectedToDownload.size === 0}
+                    onClick={() => void handleDownloadModels(Array.from(selectedToDownload))}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 disabled:opacity-40"
+                  >
+                    {isDownloading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+                    Download Selected ({selectedToDownload.size})
+                  </button>
+                  <button
+                    disabled={isDownloading || missingFiles.length === 0}
+                    onClick={() => void handleDownloadModels()}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border bg-background text-xs font-medium hover:bg-muted disabled:opacity-40"
+                  >
+                    Download All
+                  </button>
+                </div>
+              </div>
+
+              {modelCfg?.download.running && (
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="inline-flex items-center gap-1.5 text-muted-foreground truncate">
+                      <Loader2 className="w-3 h-3 animate-spin text-primary flex-shrink-0" />
+                      Installing {modelCfg.download.current_file ?? "..."}
+                    </span>
+                    <span className="font-medium ml-2">
+                      {modelCfg.download.completed}/{modelCfg.download.total} ({downloadPct}%)
+                    </span>
+                  </div>
+                  <div className="w-full h-1.5 rounded-full bg-muted overflow-hidden">
+                    <div className="h-full bg-primary transition-all" style={{ width: `${downloadPct}%` }} />
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="flex-1 overflow-y-auto space-y-5 pr-1">
             {/* X-Ray Models */}
             <div>
               <div className="flex items-center justify-between mb-2">
                 <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">X-Ray Models (KL Grading)</p>
-                <span className="text-xs text-muted-foreground">{xrayCatalog.length} available</span>
+                <span className="text-xs text-muted-foreground">
+                  {inventoryItems.filter(i => i.subdir === "xray" && i.downloaded).length}/{inventoryItems.filter(i => i.subdir === "xray").length || xrayCatalog.length} local
+                </span>
               </div>
-              {xrayCatalog.length > 0 ? (
+              {(inventoryItems.some(i => i.subdir === "xray") || xrayCatalog.length > 0) ? (
                 <div className="divide-y rounded-lg border">
-                  {xrayCatalog.map(m => (
-                    <div key={m.id} className="flex items-center justify-between gap-3 px-3 py-2.5">
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium truncate">{m.display_name}</p>
-                        <p className="text-[11px] text-muted-foreground truncate">
-                          {m.family}{m.gmacs ? ` · ${m.gmacs.toFixed(2)} GMACs` : ""}{m.params_m ? ` · ${m.params_m.toFixed(1)}M params` : ""}
-                        </p>
-                      </div>
-                      <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-primary/10 text-primary capitalize flex-shrink-0">
-                        {m.source ?? "ready"}
-                      </span>
-                    </div>
-                  ))}
+                  {(inventoryItems.filter(i => i.subdir === "xray").length > 0
+                    ? inventoryItems.filter(i => i.subdir === "xray").map(inv => {
+                        const cat = xrayCatalog.find(c => c.weights_file === inv.filename);
+                        const isCurr = modelCfg?.download.running && modelCfg.download.current_file === `xray/${inv.filename}`;
+                        const checked = selectedToDownload.has(inv.filename);
+                        return (
+                          <label
+                            key={inv.filename}
+                            className={`flex items-center justify-between gap-3 px-3 py-2.5 ${isDesktop && !inv.downloaded ? "cursor-pointer hover:bg-muted/40" : ""}`}
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              {isDesktop && (
+                                <input
+                                  type="checkbox"
+                                  disabled={inv.downloaded || isDownloading}
+                                  checked={inv.downloaded || checked}
+                                  onChange={() => toggleModelSelection(inv.filename)}
+                                  className="rounded border-input accent-primary"
+                                />
+                              )}
+                              <div className="min-w-0">
+                                <p className="text-sm font-medium truncate">{cat?.display_name ?? inv.filename}</p>
+                                <p className="text-[11px] text-muted-foreground truncate">
+                                  {inv.filename}
+                                  {cat?.gmacs ? ` · ${cat.gmacs.toFixed(2)} GMACs` : ""}
+                                  {cat?.params_m ? ` · ${cat.params_m.toFixed(1)}M params` : ""}
+                                </p>
+                              </div>
+                            </div>
+                            {isCurr ? (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-primary/10 text-primary flex-shrink-0">
+                                <Loader2 className="w-3 h-3 animate-spin" />Installing
+                              </span>
+                            ) : inv.downloaded ? (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-success/10 text-success flex-shrink-0">
+                                <CheckCircle2 className="w-3 h-3" />Local ({inv.size_mb} MB)
+                              </span>
+                            ) : (
+                              <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-muted text-muted-foreground flex-shrink-0">
+                                Hugging Face
+                              </span>
+                            )}
+                          </label>
+                        );
+                      })
+                    : xrayCatalog.map(m => (
+                        <div key={m.id} className="flex items-center justify-between gap-3 px-3 py-2.5">
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium truncate">{m.display_name}</p>
+                            <p className="text-[11px] text-muted-foreground truncate">{m.family}</p>
+                          </div>
+                          <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-primary/10 text-primary capitalize flex-shrink-0">
+                            {m.source ?? "ready"}
+                          </span>
+                        </div>
+                      )))}
                 </div>
               ) : (
                 <p className="text-xs text-muted-foreground p-3 rounded-lg border">
@@ -339,21 +793,50 @@ export default function SettingsPage() {
                 <span className="text-xs text-muted-foreground">{readyMriCount}/{mriModels.length} ready</span>
               </div>
               <div className="divide-y rounded-lg border">
-                {mriModels.map(m => (
-                  <div key={m.id} className="flex items-center justify-between gap-3 px-3 py-2.5">
-                    <div>
-                      <p className="text-sm font-medium">{m.name}</p>
-                      <p className="text-[11px] text-muted-foreground">{m.role}</p>
-                    </div>
-                    <span
-                      className={`text-[10px] font-medium px-2 py-0.5 rounded-full flex-shrink-0 ${
-                        m.ready ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"
-                      }`}
+                {[
+                  { id: "macs_net", filename: "best_macs_net.pth", name: "MACS-Net (Swin-UNETR)", role: "2D MRI artifact removal", ready: Boolean(health?.mri_models_available?.macs_net) },
+                  { id: "deit_small", filename: "best_deit_small_multilabel_main.pth", name: "DeiT-Small (2.5D Multi-Label)", role: "SKM-TEA pathology classification", ready: Boolean(health?.mri_models_available?.deit_small) },
+                ].map(m => {
+                  const inv = inventoryByFile.get(m.filename);
+                  const downloaded = Boolean(inv?.downloaded);
+                  const isCurr = modelCfg?.download.running && modelCfg.download.current_file === `mri/${m.filename}`;
+                  const checked = selectedToDownload.has(m.filename);
+                  return (
+                    <label
+                      key={m.id}
+                      className={`flex items-center justify-between gap-3 px-3 py-2.5 ${isDesktop && !downloaded ? "cursor-pointer hover:bg-muted/40" : ""}`}
                     >
-                      {m.ready ? "Ready" : "Unavailable"}
-                    </span>
-                  </div>
-                ))}
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        {isDesktop && (
+                          <input
+                            type="checkbox"
+                            disabled={downloaded || isDownloading}
+                            checked={downloaded || checked}
+                            onChange={() => toggleModelSelection(m.filename)}
+                            className="rounded border-input accent-primary"
+                          />
+                        )}
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium">{m.name}</p>
+                          <p className="text-[11px] text-muted-foreground">{m.role} · {m.filename}</p>
+                        </div>
+                      </div>
+                      {isCurr ? (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-primary/10 text-primary flex-shrink-0">
+                          <Loader2 className="w-3 h-3 animate-spin" />Installing
+                        </span>
+                      ) : downloaded ? (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-success/10 text-success flex-shrink-0">
+                          <CheckCircle2 className="w-3 h-3" />Local ({inv?.size_mb} MB)
+                        </span>
+                      ) : (
+                        <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full flex-shrink-0 ${m.ready ? "bg-muted text-muted-foreground" : "bg-warning/10 text-warning"}`}>
+                          {m.ready ? "Hugging Face" : "Not installed"}
+                        </span>
+                      )}
+                    </label>
+                  );
+                })}
               </div>
             </div>
           </div>

@@ -5,7 +5,7 @@ import { Activity, Eye, EyeOff, Mail, Lock, ArrowRight } from "lucide-react";
 import { toast } from "sonner";
 
 const MOCK_DOCTORS = [
-  { email: "chau@kneexpert.com", password: "doctor123", name: "Dr. Quốc Châu" },
+  { email: "kneexpert@kexp.com", password: "doctor123", name: "Dr. KneeXpert" },
   { email: "linh@kneexpert.com", password: "doctor123", name: "Dr. Thu Linh" },
   { email: "minh@kneexpert.com", password: "doctor123", name: "Dr. Anh Minh" },
 ];
@@ -55,7 +55,7 @@ export default function LoginPage() {
             Ensemble deep learning with Grad-CAM visualization for transparent, physician-trusted KL grading across X-ray and MRI modalities.
           </p>
         </div>
-        <p className="text-[11px] text-sidebar-foreground/40">© 2026 KneeXpert · Hanoi Medical University</p>
+        <p className="text-[11px] text-sidebar-foreground/40">© 2026 KneeXpert · Medical University</p>
       </div>
 
       {/* Right - Form */}
@@ -86,7 +86,7 @@ export default function LoginPage() {
                   type="email"
                   value={email}
                   onChange={e => { setEmail(e.target.value); setError(""); }}
-                  placeholder="doctor@hospital.edu.vn"
+                  placeholder="kneexpert@kexp.com"
                   className="w-full pl-10 pr-4 py-2.5 rounded-lg border bg-background text-sm placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-ring/30 transition"
                   required
                 />

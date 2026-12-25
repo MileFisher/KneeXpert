@@ -140,6 +140,7 @@ if [[ "$ready" -ne 1 ]]; then
 fi
 
 URL="http://localhost:8080"
+[[ "$MODE" == "desktop" ]] && URL="http://localhost:8080/?mode=desktop"
 echo "KneeXpert is ready! (UI: ${URL} | API: http://localhost:9000/health | Models: ${MODEL_SOURCE})"
 
 if [[ "$MODE" == "web" ]]; then

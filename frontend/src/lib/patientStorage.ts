@@ -36,8 +36,27 @@ export function loadPatients(): Patient[] | null {
 export function savePatients(patients: Patient[]): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(patients));
-  } catch (e) {
-    console.warn("Failed to persist patients", e);
+  } catch {
+    // Fallback when large Grad-CAM base64 images exceed 5 MB localStorage cap;
+    // full images remain persisted in backend SQLite (kneexpert.db).
+    try {
+      const compact = patients.map(p =>
+        p.report
+          ? {
+              ...p,
+              report: {
+                ...p.report,
+                inputImageDataUrl: null,
+                ensembleGradcamDataUrl: null,
+                modelResults: p.report.modelResults?.map(m => ({ ...m, gradcamDataUrl: null })),
+              },
+            }
+          : p,
+      );
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(compact));
+    } catch (e) {
+      console.warn("Failed to persist patients", e);
+    }
   }
 }
 

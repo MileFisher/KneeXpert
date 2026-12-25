@@ -126,6 +126,7 @@ goto wait_loop
 
 :ready
 set "URL=http://localhost:8080"
+if "%MODE%"=="desktop" set "URL=http://localhost:8080/?mode=desktop"
 echo KneeXpert is ready! ^(UI: %URL% ^| API: http://localhost:9000/health ^| Models: %MODEL_SOURCE%^)
 
 if "%MODE%"=="web" (

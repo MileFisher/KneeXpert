@@ -54,7 +54,7 @@ const activeHours = [
 
 // --- User Data ---
 const userAccounts = [
-  { name: "Dr. Quốc Châu", role: "Admin", email: "chau.nguyen@hmu.edu.vn", lastActive: "Just now", status: "online", scans: 142, joinDate: "2025-06-15" },
+  { name: "Dr. KneeXpert", role: "Admin", email: "kneexpert@kexp.com", lastActive: "Just now", status: "online", scans: 142, joinDate: "2025-06-15" },
   { name: "Dr. Minh Tuấn", role: "Radiologist", email: "tuan.nguyen@hmu.edu.vn", lastActive: "15 min ago", status: "online", scans: 89, joinDate: "2025-08-20" },
   { name: "Dr. Thanh Hà", role: "Orthopedist", email: "ha.le@hmu.edu.vn", lastActive: "2 hrs ago", status: "offline", scans: 56, joinDate: "2025-09-10" },
   { name: "Dr. Phương Anh", role: "Resident", email: "anh.pham@hmu.edu.vn", lastActive: "1 day ago", status: "offline", scans: 23, joinDate: "2025-11-01" },
@@ -98,9 +98,9 @@ const datasetBreakdown = [
   { grade: 4, xray: 224, mri: 111, total: 335, label: "Severe" },
 ];
 const recentOverrides = [
-  { id: "PT-5530", date: "2026-03-10", aiGrade: 1, doctorGrade: 2, modality: "X-ray", status: "pending", doctor: "Dr. Quốc Châu" },
+  { id: "PT-5530", date: "2026-03-10", aiGrade: 1, doctorGrade: 2, modality: "X-ray", status: "pending", doctor: "Dr. KneeXpert" },
   { id: "PT-8842", date: "2026-03-08", aiGrade: 2, doctorGrade: 3, modality: "X-ray", status: "approved", doctor: "Dr. Minh Tuấn" },
-  { id: "PT-7291", date: "2026-03-05", aiGrade: 3, doctorGrade: 3, modality: "MRI", status: "approved", doctor: "Dr. Quốc Châu" },
+  { id: "PT-7291", date: "2026-03-05", aiGrade: 3, doctorGrade: 3, modality: "MRI", status: "approved", doctor: "Dr. KneeXpert" },
   { id: "PT-6105", date: "2026-03-01", aiGrade: 3, doctorGrade: 4, modality: "X-ray", status: "approved", doctor: "Dr. Thanh Hà" },
 ];
 const modelVersions = [

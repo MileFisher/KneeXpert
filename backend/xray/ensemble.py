@@ -64,53 +64,62 @@ def predict_xray(
 
     all_probs: list[np.ndarray] = []
     individual: dict[str, Any] = {}
+    failed_models: list[dict[str, str]] = []
     best_cam_model: str | None = None
     best_cam_conf = -1.0
 
     for m_name in model_names:
-        model = loader.get_model(m_name)
-        if model is None:
-            continue
-
-        device = next(model.parameters()).device
-        input_tensor = input_cpu.to(device)
-        input_tensor.requires_grad = True
-
-        with torch.enable_grad():
-            outputs = model(input_tensor)
-            probabilities = torch.softmax(outputs, dim=1)
-
-        probs_np = probabilities[0].detach().cpu().numpy()
-        all_probs.append(probs_np)
-
-        conf, pred_idx = torch.max(probabilities, 1)
-        pred_class = CLASS_NAMES[pred_idx.item()]
-        conf_score = float(conf.item() * 100)
-
         cfg = MODELS_CONFIG.get(m_name, {})
-        family = cfg.get("family", m_name)
-        gradcam_b64 = gradcam_gen.generate(model, family, input_tensor, image)
+        display_name = cfg.get("display_name", m_name)
+        try:
+            model = loader.get_model(m_name)
+            if model is None:
+                failed_models.append({"model_id": m_name, "display_name": display_name})
+                continue
 
-        individual[m_name] = {
-            "model_id": m_name,
-            "display_name": cfg.get("display_name", m_name),
-            "family": family,
-            "variant": cfg.get("variant", ""),
-            "predicted_class": pred_class,
-            "grade": int(pred_class),
-            "confidence": round(conf_score, 2),
-            "gradcam_base64": gradcam_b64,
-            "class_probabilities": {
-                CLASS_NAMES[i]: round(float(probs_np[i] * 100), 2) for i in range(len(CLASS_NAMES))
-            },
-        }
+            device = next(model.parameters()).device
+            input_tensor = input_cpu.to(device)
+            input_tensor.requires_grad = True
 
-        if conf_score > best_cam_conf and gradcam_b64:
-            best_cam_conf = conf_score
-            best_cam_model = m_name
+            with torch.enable_grad():
+                outputs = model(input_tensor)
+                probabilities = torch.softmax(outputs, dim=1)
+
+            probs_np = probabilities[0].detach().cpu().numpy()
+            all_probs.append(probs_np)
+
+            conf, pred_idx = torch.max(probabilities, 1)
+            pred_class = CLASS_NAMES[pred_idx.item()]
+            conf_score = float(conf.item() * 100)
+
+            family = cfg.get("family", m_name)
+            gradcam_b64 = gradcam_gen.generate(model, family, input_tensor, image)
+
+            individual[m_name] = {
+                "model_id": m_name,
+                "display_name": display_name,
+                "family": family,
+                "variant": cfg.get("variant", ""),
+                "predicted_class": pred_class,
+                "grade": int(pred_class),
+                "confidence": round(conf_score, 2),
+                "gradcam_base64": gradcam_b64,
+                "class_probabilities": {
+                    CLASS_NAMES[i]: round(float(probs_np[i] * 100), 2) for i in range(len(CLASS_NAMES))
+                },
+            }
+
+            if conf_score > best_cam_conf and gradcam_b64:
+                best_cam_conf = conf_score
+                best_cam_model = m_name
+        except Exception as exc:
+            print(f"[xray] skipping {m_name} due to load/inference error: {exc}")
+            failed_models.append({"model_id": m_name, "display_name": display_name})
 
     if not all_probs:
-        raise RuntimeError("No models could be loaded for prediction.")
+        raise RuntimeError(
+            "Unable to load any X-ray models. Please check your internet connection or download models locally in Settings."
+        )
 
     avg_probs = np.mean(all_probs, axis=0)
     ensemble_idx = int(np.argmax(avg_probs))
@@ -121,11 +130,13 @@ def predict_xray(
     if best_cam_model and best_cam_model in individual:
         primary_gradcam = individual[best_cam_model].get("gradcam_base64")
 
+    succeeded_ids = list(individual.keys())
     return {
         "filename": filename,
-        "is_ensemble": len(model_names) > 1,
-        "models_used": model_names,
+        "is_ensemble": len(succeeded_ids) > 1,
+        "models_used": succeeded_ids,
         "model_count": len(individual),
+        "failed_models": failed_models,
         "ensemble_display_name": "Ensemble (probability average)",
         "predicted_class": str(ensemble_grade),
         "grade": ensemble_grade,

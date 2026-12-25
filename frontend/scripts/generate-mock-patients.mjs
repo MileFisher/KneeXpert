@@ -130,7 +130,7 @@ function makeNote({
     generatedAt: isoDaysAgo(days),
   };
   if (status !== "pending") {
-    note.reviewedBy = "Dr. Quốc Châu";
+    note.reviewedBy = "Dr. KneeXpert";
     note.reviewedAt = `${daysAgo(days)}T11:15:00.000Z`;
   }
   if (status === "edited" && reviewedText) note.reviewedText = reviewedText;

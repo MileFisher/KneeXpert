@@ -9,10 +9,10 @@ const containerVariants = {
 const itemVariants = { hidden: { opacity: 0, y: 4 }, visible: { opacity: 1, y: 0 } };
 
 export default function ProfilePage() {
-  const [doctorName, setDoctorName] = useState("Dr. Quốc Châu");
+  const [doctorName, setDoctorName] = useState("Dr. KneeXpert");
   const [specialty, setSpecialty] = useState("Orthopedic Radiology");
-  const [institution, setInstitution] = useState("Hanoi Medical University Hospital");
-  const [email, setEmail] = useState("chau.nguyen@hmu.edu.vn");
+  const [institution, setInstitution] = useState("Medical University");
+  const [email, setEmail] = useState("kneexpert@kexp.com");
   const [phone, setPhone] = useState("+84 912 345 678");
   const [bio, setBio] = useState("Specialized in musculoskeletal radiology with focus on AI-assisted knee osteoarthritis diagnosis. 12+ years of clinical experience.");
 
@@ -29,7 +29,7 @@ export default function ProfilePage() {
           <div className="flex items-center gap-5">
             <div className="relative group">
               <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-primary/80 to-primary flex items-center justify-center text-primary-foreground text-2xl font-semibold">
-                QC
+                KX
               </div>
               <button className="absolute inset-0 rounded-2xl bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                 <Camera className="w-5 h-5 text-white" />

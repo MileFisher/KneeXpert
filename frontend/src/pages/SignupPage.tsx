@@ -48,7 +48,7 @@ export default function SignupPage() {
             ))}
           </div>
         </div>
-        <p className="text-[11px] text-sidebar-foreground/40">© 2026 KneeXpert · Hanoi Medical University</p>
+        <p className="text-[11px] text-sidebar-foreground/40">© 2026 KneeXpert · Medical University</p>
       </div>
 
       {/* Right - Form */}
@@ -78,7 +78,7 @@ export default function SignupPage() {
                   type="text"
                   value={fullName}
                   onChange={e => setFullName(e.target.value)}
-                  placeholder="Dr. Nguyễn Văn A"
+                  placeholder="Dr. KneeXpert"
                   className="w-full pl-10 pr-4 py-2.5 rounded-lg border bg-background text-sm placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-ring/30 transition"
                   required
                 />
@@ -92,7 +92,7 @@ export default function SignupPage() {
                   type="email"
                   value={email}
                   onChange={e => setEmail(e.target.value)}
-                  placeholder="doctor@hospital.edu.vn"
+                  placeholder="kneexpert@kexp.com"
                   className="w-full pl-10 pr-4 py-2.5 rounded-lg border bg-background text-sm placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-ring/30 transition"
                   required
                 />
@@ -123,7 +123,7 @@ export default function SignupPage() {
                     type="text"
                     value={institution}
                     onChange={e => setInstitution(e.target.value)}
-                    placeholder="Hospital"
+                    placeholder="Medical University"
                     className="w-full pl-10 pr-3 py-2.5 rounded-lg border bg-background text-sm placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-ring/30 transition"
                     required
                   />

@@ -298,9 +298,16 @@ def _generate_clinical_note(
     # ── Retrieval: always, regardless of configuration ────────────────────────
     t = time.monotonic()
     if get_store().count() == 0:
-        raise CorpusNotIndexed(
-            "Retrieval index is empty. Run `python -m rag.ingest` in backend/."
-        )
+        from rag.config import CHUNKS_PATH
+
+        if CHUNKS_PATH.is_file():
+            from rag.ingest import main as ingest_main
+
+            ingest_main([])
+        if get_store().count() == 0:
+            raise CorpusNotIndexed(
+                "Retrieval index is empty. Run `python -m rag.ingest` in backend/."
+            )
     # Converted to the response shape immediately, so exactly one passage type
     # flows through the rest of this function. The store's dataclass and the
     # pydantic schema have the same fields, which made them easy to mix up — and
@@ -434,7 +441,7 @@ def _generate_clinical_note(
                     clinical_note=_with_sentence_scores(
                         pruned_note, pruned_outcome.sentence_scores
                     ),
-                    generated_by=f"{OLLAMA_MODEL} via Ollama",
+                    generated_by=ollama_client.active_provider_label(),
                     gate_attempts=attempts,
                     parse_mode=result.parse_mode,
                     grounding_score=pruned_outcome.groundedness,

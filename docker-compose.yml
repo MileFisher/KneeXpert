@@ -40,6 +40,7 @@ services:
       - ./backend/xray/models:/app/xray/models
       - ./backend/mri/models:/app/mri/models
       - ./backend/data:/app/data
+      - ./test-data:/app/test-data:ro
       # Vector index persists across container restarts so the corpus is not
       # re-embedded on every `docker compose up`.
       - ./backend/rag/index:/app/rag/index

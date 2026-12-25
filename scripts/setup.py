@@ -29,6 +29,10 @@ COPY_IGNORES = (
     ".DS_Store",
     "*.pid",
     "*.log",
+    "*.db-wal",
+    "*.db-shm",
+    "*.sqlite",
+    "*.sqlite3",
 )
 
 USE_COLOR = sys.stdout.isatty() and os.environ.get("NO_COLOR") is None

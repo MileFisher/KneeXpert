@@ -61,6 +61,10 @@ KneeXpert/
 │   ├── start-desktop.sh / stop-desktop.sh     # Interactive Docker CLI launcher (macOS & Linux)
 │   ├── start-desktop.bat / stop-desktop.bat   # Interactive Docker CLI launcher (Windows)
 │   └── upload_models_hf.sh
+├── test-data/                             # Ready-to-use sample scans for X-ray & MRI testing
+│   ├── grade-0.png ... grade-4.png        # 5 sample knee X-rays covering KL Grades 0–4
+│   ├── Effusion.nii.gz                    # Sample 3D knee MRI volume (pre-loaded sample)
+│   └── Cartilage_Lesion.nii.gz            # Sample 3D knee MRI volume
 ├── docker-compose.yml                     # Runs backend (9000), frontend (8080), optional ollama
 └── README.md
 ```
@@ -111,9 +115,54 @@ Prefer running in containers (or launching the Web version at `http://localhost:
 
 ---
 
+## How to Use the Application (Testing Guide)
+
+All ready-to-use test images and 3D MRI volumes are bundled in the **`test-data/`** folder at the root of the project:
+
+| Sample File (`test-data/`) | Modality | How to Test in Diagnostics | Expected Result |
+| --- | --- | --- | --- |
+| `grade-0.png` … `grade-4.png` | X-Ray (2D PNG) | **Diagnostics → X-Ray tab** → drag & drop or click to upload | Predicted **KL Grade 0–4**, confidence score, Grad-CAM heatmap, and per-model breakdown |
+| `Effusion.nii.gz` *(compact 224×224 NIfTI, 8.1 MB)* | MRI (3D volume) | **Diagnostics → MRI tab** → click **Use pre-loaded sample (Effusion.nii.gz)** (or upload the file directly) | MACS-Net artifact-free views + DeiT-S multi-label findings (**KL Grade 3**, meniscal tear & cartilage lesions) |
+| `Cartilage_Lesion.nii.gz` *(compact 224×224 NIfTI, 7.7 MB)* | MRI (3D volume) | **Diagnostics → MRI tab** → drag & drop or click to upload | MACS-Net artifact-free views + DeiT-S multi-label findings (**KL Grade 2**, cartilage lesions & effusion) |
+
+> **Note:** Both MRI test volumes in `test-data/` are pre-compressed to full-depth `224×224` `uint8` NIfTI volumes to keep the submission archive lightweight (~20 MB total) while preserving full 3D slice coverage and pipeline predictions.
+
+### 1. Sign In or Start Immediately
+- Launch KneeXpert via `KneeXpert.app` / `KneeXpert.bat` / `KneeXpert.sh` (opens `http://localhost:9000/?mode=desktop`).
+- If prompted at the login screen, click the default demo clinician (**Dr. KneeXpert** · `kneexpert@kexp.com` / `doctor123`).
+
+### 2. Test the X-Ray Pipeline (`test-data/grade-0.png` – `grade-4.png`)
+1. Open **Diagnostics** from the sidebar and select any patient.
+2. Stay on the **X-Ray** tab and upload any file from `test-data/` (`grade-0.png` through `grade-4.png`).
+3. Click **Review & confirm input** → **Confirm & run analysis**.
+   *(First run downloads the lightweight 3-model default X-ray ensemble from Hugging Face and caches it automatically.)*
+4. Inspect the predicted **KL Grade (0–4)**, confidence gauge, **Grad-CAM heatmap** toggle, and per-model breakdown (click any row to compare model heatmaps).
+5. Click **Agree** (or **Override** with clinical notes) to save the diagnosis and Grad-CAM overlays to the patient's report and update the **Dashboard** KPIs live.
+
+### 3. Test the MRI Pipeline (`test-data/Effusion.nii.gz` & `Cartilage_Lesion.nii.gz`)
+1. In **Diagnostics**, switch to the **MRI** tab.
+2. Either upload `test-data/Effusion.nii.gz` or `test-data/Cartilage_Lesion.nii.gz`, **or** click **Use pre-loaded sample (Effusion.nii.gz)** to run directly from `test-data/Effusion.nii.gz` without re-uploading.
+3. Click **Review & confirm input** → **Confirm & run analysis**.
+4. Inspect the **MACS-Net** artifact-free reconstruction views (`Raw` / `Cleaned` / `Artifact` / `Grad-CAM`), slice gallery, **DeiT-S** multi-label SKM-TEA findings, and mapped KL grade.
+
+### 4. Generate Clinical Notes (RAG + Local Meditron)
+- Inside the diagnosis results, the **Clinical Note AI** panel shows live status for local Ollama (`meditron3-8b`).
+- If local Meditron is not running yet, click **Start / Install Local Meditron** directly in Diagnostics or under **Settings → System → Clinical Note AI**.
+
+### 5. Switch to 100% Offline Local Models (Desktop Only)
+1. Open **Settings → System → Model Storage** and switch from **Hugging Face** to **Local Models**.
+2. Click **View Available Models**, select specific X-ray/MRI checkpoints (or **Select All Missing**), and click **Download** to monitor live installation progress.
+3. Once installed, KneeXpert runs X-ray and MRI diagnoses completely offline with no Wi-Fi required.
+
+### 6. Review Reports, Notifications & Export PDF
+- Open **Reports** to filter saved diagnoses by KL grade, modality, or doctor override, inspect versioned Grad-CAM evidence, and export a structured clinical **PDF report**.
+- Open **Notifications** from the sidebar to review pending cases, clinical alerts, and updates.
+
+---
+
 ## Model Strategy: Desktop vs Web
 
-All 15 checkpoints (13 X-ray + 2 MRI) are hosted publicly on Hugging Face (**`qchau/kneexpert-models`**) so the repository stays small (~3 MB instead of ~3.7 GB).
+All 15 checkpoints (13 X-ray + 2 MRI) are hosted publicly on Hugging Face (**`qchau/kneexpert-models`**) so the submission archive stays compact (~20 MB including `test-data/`, instead of ~3.7 GB).
 
 | Version | Default Model Source | Switching to Local Models |
 | --- | --- | --- |
@@ -164,17 +213,17 @@ npm run dev                       # Serves on http://localhost:8080
 
 ---
 
-## Mock Data & Sample Scans
+## Mock Data & Test Data
 
+- **Included test imaging (`test-data/`)**:
+  - X-ray scans: `grade-0.png`, `grade-1.png`, `grade-2.png`, `grade-3.png`, `grade-4.png` (KL Grades 0–4)
+  - 3D MRI volumes: `Effusion.nii.gz` (also wired to the one-click **Use pre-loaded sample** button) and `Cartilage_Lesion.nii.gz`
 - **Seeded patients**: 24 dynamic patient records (KL grades 0–4, pending cases, overrides, dual-modality fusion, and signed clinical notes) live in `frontend/src/data/mockPatients.json` and sync into SQLite on first launch. Regenerate or validate with:
   ```bash
   cd frontend
   npm run seed:mock-data
   node scripts/generate-mock-patients.mjs --check
   ```
-- **Local sample imaging** (optional, gitignored):
-  - X-ray images → `backend/data/samples/xray/`
-  - MRI volumes (`.nii.gz`) → `backend/data/samples/mri/`
 
 ---
 

@@ -98,14 +98,15 @@ cd frontend && npm run build && cd ../.. && rm -f ~/Downloads/KneeXpert.zip && z
      "KneeXpert/SECTION_4_3_KNEEXPERT_SYSTEM.md" \
      "*.pth" "*.pt" "*.safetensors" "*.ckpt" "*.h5" "*.keras" "*.onnx" "*.pb" "*.tflite" "*.mlmodel" \
      "*.db" "*.db-wal" "*.db-shm" "*.sqlite" "*.sqlite3" "*.pid" "*.log" \
-     "*.nii" "*.nii.gz" "*.dcm" "*.dicom" \
+     "KneeXpert/backend/data/samples/*/*.nii*" "*.dcm" "*.dicom" \
      "*.DS_Store" \
      "*/CLAUDE.md" "KneeXpert/CLAUDE.md" "KneeXpert/CLAUDE.local.md" "KneeXpert/.claude/*" "KneeXpert/.mcp.json"
 ```
 
-Verify zip size and confirm no secrets or weights leaked:
+Verify zip size and confirm `test-data/` is included while no secrets, caches, or heavy weights leaked:
 
 ```bash
 ls -lh ~/Downloads/KneeXpert.zip
-unzip -l ~/Downloads/KneeXpert.zip | grep -E "\.env$|\.pth|\.safetensors|node_modules|\.venv" || echo "Clean!"
+unzip -l ~/Downloads/KneeXpert.zip | grep "KneeXpert/test-data/"
+unzip -l ~/Downloads/KneeXpert.zip | grep -E "\.env$|\.pth|\.safetensors|node_modules|\.venv|\.DS_Store|DEV\.md|kneexpert\.db|__pycache__" || echo "Clean!"
 ```

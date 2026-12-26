@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, CheckCircle2, Download, Loader2, Settings } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ExternalLink, Loader2, RefreshCw, Settings } from "lucide-react";
 import { toast } from "sonner";
 
 import { ClinicalNotePanel } from "./ClinicalNotePanel";
@@ -9,11 +9,8 @@ import { usePatients } from "@/context/PatientContext";
 import type { Patient, SignedClinicalNote } from "@/data/patients";
 import {
   fetchLlmConfig,
-  fetchLocalLlmInstallStatus,
-  triggerLocalLlmInstall,
   type ClinicalNoteRequest,
   type LlmConfigResponse,
-  type LlmInstallState,
   type MriPredictResponse,
   type NoteModality,
   type StudyResult,
@@ -99,52 +96,40 @@ export function ClinicalNoteSection({
   const response = query.data ?? null;
 
   const [llmCfg, setLlmCfg] = useState<LlmConfigResponse | null>(null);
-  const [installState, setInstallState] = useState<LlmInstallState | null>(null);
+  const [verifying, setVerifying] = useState(false);
 
   useEffect(() => {
     let active = true;
     void fetchLlmConfig().then(cfg => {
       if (!active || !cfg) return;
       setLlmCfg(cfg);
-      if (cfg.setup) setInstallState(cfg.setup);
     });
     return () => {
       active = false;
     };
   }, []);
 
-  const isInstalling = Boolean(installState?.running);
-  useEffect(() => {
-    if (!isInstalling) return;
-    const timer = window.setInterval(async () => {
-      const st = await fetchLocalLlmInstallStatus();
-      if (!st) return;
-      setInstallState(st.setup);
-      if (!st.setup.running) {
-        const refreshed = await fetchLlmConfig();
-        if (refreshed) setLlmCfg(refreshed);
-        if (st.setup.ready) {
-          toast.success("Local Meditron3-8B is ready", {
-            description: "Generating clinical note now...",
-          });
-          void query.refetch();
-        } else if (st.setup.error) {
-          toast.error("Local Meditron setup failed", { description: st.setup.error });
-        }
-      }
-    }, 2000);
-    return () => window.clearInterval(timer);
-  }, [isInstalling, query]);
-
-  const handleInstallLocal = async () => {
+  const handleVerifyMeditron = async () => {
+    setVerifying(true);
     try {
-      const res = await triggerLocalLlmInstall();
-      setInstallState(res.setup);
-      toast.info("Setting up local Meditron3-8B (free)", {
-        description: res.setup.message,
-      });
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not start local Meditron setup");
+      const cfg = await fetchLlmConfig();
+      if (!cfg) {
+        toast.error("Could not reach KneeXpert backend to verify Meditron.");
+        return;
+      }
+      setLlmCfg(cfg);
+      if (cfg.available && cfg.model_present) {
+        toast.success(`Meditron verified (${cfg.active_model ?? "meditron3-8b"})`, {
+          description: "Generating clinical note now...",
+        });
+        void query.refetch();
+      } else {
+        toast.warning("Meditron not detected yet", {
+          description: cfg.error ?? "Ensure Ollama is running and Meditron3-8B is installed.",
+        });
+      }
+    } finally {
+      setVerifying(false);
     }
   };
 
@@ -204,55 +189,81 @@ export function ClinicalNoteSection({
     <div className="space-y-2.5">
       {llmCfg && (
         <div
-          className={`rounded-lg border px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs ${
+          className={`rounded-lg border px-3 py-2.5 space-y-2 text-xs ${
             llmReady
               ? "bg-success/5 border-success/20"
               : "bg-warning/5 border-warning/30"
           }`}
         >
-          <div className="flex items-center gap-2 min-w-0">
-            {isInstalling ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-primary flex-shrink-0" />
-            ) : llmReady ? (
-              <CheckCircle2 className="w-3.5 h-3.5 text-success flex-shrink-0" />
-            ) : (
-              <AlertTriangle className="w-3.5 h-3.5 text-warning flex-shrink-0" />
-            )}
-            <div className="min-w-0">
-              <span className="font-medium text-foreground">
-                Clinical Note AI:{" "}
-                {isInstalling
-                  ? installState?.message || "Setting up Local Meditron3-8B..."
-                  : llmReady
-                    ? llmCfg.active_provider === "huggingface"
-                      ? "Hugging Face Ready"
-                      : "Local Meditron3-8B Ready (Free)"
-                    : "Local Meditron3-8B Not Ready"}
-              </span>
-              {!llmReady && !isInstalling && (
-                <p className="text-[11px] text-muted-foreground mt-0.5">
-                  {installState?.error ?? llmCfg.error ?? "Start or install free local Ollama + Meditron3-8B to generate clinical notes."}
-                </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              {verifying ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-primary flex-shrink-0" />
+              ) : llmReady ? (
+                <CheckCircle2 className="w-3.5 h-3.5 text-success flex-shrink-0" />
+              ) : (
+                <AlertTriangle className="w-3.5 h-3.5 text-warning flex-shrink-0" />
               )}
+              <div className="min-w-0">
+                <span className="font-medium text-foreground">
+                  Clinical Note AI:{" "}
+                  {llmReady
+                    ? llmCfg.active_provider === "huggingface"
+                      ? `Hugging Face Ready (${llmCfg.active_model ?? llmCfg.hf_llm_model})`
+                      : `Meditron Ready (${llmCfg.active_model ?? "meditron3-8b"})`
+                    : "Meditron Not Detected"}
+                </span>
+                {!llmReady && (
+                  <p className="text-[11px] text-muted-foreground mt-0.5">
+                    {llmCfg.error ?? "Install Ollama and Meditron3-8B locally, then click Verify Meditron."}
+                  </p>
+                )}
+              </div>
             </div>
+
+            {!llmReady && (
+              <div className="flex items-center gap-1.5 flex-shrink-0">
+                <button
+                  disabled={verifying}
+                  onClick={() => void handleVerifyMeditron()}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-primary text-primary-foreground text-[11px] font-medium hover:bg-primary/90 disabled:opacity-50"
+                >
+                  {verifying ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
+                  {verifying ? "Verifying..." : "Verify Meditron"}
+                </button>
+                <a
+                  href="/settings"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md border bg-background text-[11px] font-medium hover:bg-muted"
+                >
+                  <Settings className="w-3 h-3" />Settings
+                </a>
+              </div>
+            )}
           </div>
 
-          {!llmReady && (
-            <div className="flex items-center gap-1.5 flex-shrink-0">
-              <button
-                disabled={isInstalling}
-                onClick={() => void handleInstallLocal()}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-primary text-primary-foreground text-[11px] font-medium hover:bg-primary/90 disabled:opacity-50"
-              >
-                {isInstalling ? <Loader2 className="w-3 h-3 animate-spin" /> : <Download className="w-3 h-3" />}
-                {isInstalling ? "Setting up..." : "Start / Install Local Meditron"}
-              </button>
-              <a
-                href="/settings"
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-md border bg-background text-[11px] font-medium hover:bg-muted"
-              >
-                <Settings className="w-3 h-3" />Settings
-              </a>
+          {!llmReady && llmCfg.llm_provider !== "huggingface" && (
+            <div className="rounded-md bg-background/80 border p-2.5 space-y-1.5 text-[11px] text-muted-foreground">
+              <p className="font-medium text-foreground">How to install Meditron3-8B (free &amp; local):</p>
+              <ol className="list-decimal list-inside space-y-1">
+                <li>
+                  Install and open{" "}
+                  <a href="https://ollama.com/download" target="_blank" rel="noreferrer" className="text-primary underline inline-flex items-center gap-0.5">
+                    Ollama <ExternalLink className="w-2.5 h-2.5" />
+                  </a>
+                </li>
+                <li>
+                  Pull{" "}
+                  <a href="https://huggingface.co/mradermacher/Meditron3-8B-GGUF" target="_blank" rel="noreferrer" className="text-primary underline inline-flex items-center gap-0.5">
+                    Meditron3-8B GGUF <ExternalLink className="w-2.5 h-2.5" />
+                  </a>{" "}
+                  and register the template in a terminal:
+                  <pre className="mt-1 p-1.5 rounded bg-muted text-[10px] text-foreground overflow-x-auto">
+{`ollama pull hf.co/mradermacher/Meditron3-8B-GGUF:Q4_K_M
+ollama create meditron3-8b -f backend/rag/Modelfile.meditron3`}
+                  </pre>
+                </li>
+                <li>Click <span className="font-medium text-foreground">Verify Meditron</span> above.</li>
+              </ol>
             </div>
           )}
         </div>
@@ -263,6 +274,8 @@ export function ClinicalNoteSection({
         state={viewState}
         status={existing?.status ?? null}
         reviewedText={existing?.reviewedText}
+        savedNextSteps={existing?.nextSteps}
+        isManualNote={existing?.generatedBy === "manual"}
         onAccept={() => {
           record("accepted", {});
           toast.success("Clinical note signed off", {
@@ -284,6 +297,28 @@ export function ClinicalNoteSection({
         onRegenerate={() => {
           void query.refetch();
           toast.message("Regenerating clinical note…");
+        }}
+        onManualSave={(text, nextSteps) => {
+          const now = new Date().toISOString();
+          signOffClinicalNote(patient.id, {
+            noteId: `${patient.id}-${modality}-${Date.now()}`,
+            modality,
+            generatedText: text,
+            reviewedText: text,
+            nextSteps,
+            status: "edited",
+            groundingScore: null,
+            gateAttempts: 0,
+            fallbackReason: response?.fallback_reason ?? "llm_unavailable",
+            generatedBy: "manual",
+            citations: [],
+            generatedAt: now,
+            reviewedBy: clinicianName,
+            reviewedAt: now,
+          });
+          toast.success("Manual clinical feedback saved", {
+            description: "It will appear in the patient report and PDF export.",
+          });
         }}
       />
     </div>

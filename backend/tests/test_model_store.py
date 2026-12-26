@@ -128,6 +128,27 @@ class ModelStoreAndDbTests(unittest.TestCase):
             out = ollama_client.chat([{"role": "user", "content": "hi"}], temperature=0.1)
         self.assertIn("synthesis", out)
 
+    def test_find_installed_meditron_model_fallbacks(self) -> None:
+        from rag import ollama_client
+
+        self.assertEqual(
+            ollama_client.find_installed_meditron_model(
+                ["llama3:latest", "meditron3-8b:latest", "meditron:latest"]
+            ),
+            "meditron3-8b:latest",
+        )
+        self.assertEqual(
+            ollama_client.find_installed_meditron_model(
+                ["hf.co/mradermacher/Meditron3-8B-GGUF:Q4_K_M", "meditron:latest"]
+            ),
+            "hf.co/mradermacher/Meditron3-8B-GGUF:Q4_K_M",
+        )
+        self.assertEqual(
+            ollama_client.find_installed_meditron_model(["meditron:7b"]),
+            "meditron:7b",
+        )
+        self.assertIsNone(ollama_client.find_installed_meditron_model(["llama3.1:8b"]))
+
 
 if __name__ == "__main__":
     unittest.main()

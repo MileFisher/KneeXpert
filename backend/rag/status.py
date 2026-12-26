@@ -31,6 +31,7 @@ from rag.config import (
     rag_index_ready,
 )
 from rag.ollama_client import (
+    find_installed_meditron_model,
     get_hf_llm_base_url,
     get_hf_llm_model,
     get_hf_token,
@@ -119,15 +120,19 @@ async def probe_llm(force: bool = False) -> dict[str, Any]:
             response = await client.get(f"{OLLAMA_BASE_URL}/api/tags")
             response.raise_for_status()
             payload = response.json()
-        names = [m.get("name", "") for m in payload.get("models", [])]
+        names = [m.get("name", "") for m in payload.get("models", []) if m.get("name")]
         result["available"] = True
         result["models"] = names
-        result["model_present"] = any(
-            name == OLLAMA_MODEL or name.startswith(f"{OLLAMA_MODEL}:")
-            for name in names
-        )
-        if not result["model_present"]:
-            result["error"] = f"Ollama is running, but '{OLLAMA_MODEL}' is not installed yet. Click Setup Local Meditron to download it."
+        matched = find_installed_meditron_model(names, OLLAMA_MODEL)
+        result["model_present"] = matched is not None
+        if matched:
+            result["model"] = matched
+        else:
+            found_hint = f" (found: {', '.join(names[:4])})" if names else " (no models installed yet)"
+            result["error"] = (
+                f"Ollama is running{found_hint}, but Meditron is not installed yet. "
+                "Follow the install steps below, then click Verify Meditron."
+            )
     except (httpx.HTTPError, ValueError, KeyError):
         if pref == "auto" and hf_tok:
             result.update({
@@ -140,7 +145,10 @@ async def probe_llm(force: bool = False) -> dict[str, Any]:
                 "error": None,
             })
         else:
-            result["error"] = "Local Meditron3-8B (Ollama) is not running. Click Start / Setup Local Meditron to launch it."
+            result["error"] = (
+                f"Ollama is not reachable at {OLLAMA_BASE_URL}. "
+                "Start the Ollama app (or run 'ollama serve'), then click Verify Meditron."
+            )
 
     _probe_cache["at"] = now
     _probe_cache["value"] = result

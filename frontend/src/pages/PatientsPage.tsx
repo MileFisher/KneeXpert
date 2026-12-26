@@ -95,8 +95,8 @@ export default function PatientsPage() {
   });
 
   return (
-    <div className="flex min-h-screen">
-      <div className="flex-1 overflow-auto">
+    <div className="flex h-[calc(100vh-3rem)] md:h-screen overflow-hidden">
+      <div className="flex-1 min-w-0 h-full overflow-y-auto">
         <motion.div variants={anim} initial="hidden" animate="visible" className="p-3 sm:p-4 lg:p-5 space-y-4 max-w-[1400px] mx-auto">
           {/* Header */}
           <motion.div variants={item} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">

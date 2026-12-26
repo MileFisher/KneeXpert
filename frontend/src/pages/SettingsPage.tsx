@@ -11,16 +11,13 @@ import { getAppMode } from "@/lib/appMode";
 import {
   fetchBackboneHealth,
   fetchLlmConfig,
-  fetchLocalLlmInstallStatus,
   fetchModelConfig,
   fetchModelDownloadStatus,
-  triggerLocalLlmInstall,
   triggerLocalModelDownload,
   updateLlmConfig,
   updateModelConfig,
   type BackboneHealth,
   type LlmConfigResponse,
-  type LlmInstallState,
   type LlmProviderMode,
   type ModelConfigResponse,
   type ModelSourceMode,
@@ -70,7 +67,7 @@ export default function SettingsPage() {
   const [health, setHealth] = useState<BackboneHealth | null>(null);
   const [modelCfg, setModelCfg] = useState<ModelConfigResponse | null>(null);
   const [llmCfg, setLlmCfg] = useState<LlmConfigResponse | null>(null);
-  const [llmInstall, setLlmInstall] = useState<LlmInstallState | null>(null);
+  const [verifyingLlm, setVerifyingLlm] = useState(false);
   const [hfModelInput, setHfModelInput] = useState("");
   const [hfTokenInput, setHfTokenInput] = useState("");
   const [savingLlm, setSavingLlm] = useState(false);
@@ -90,7 +87,6 @@ export default function SettingsPage() {
       setHealth(h);
       setModelCfg(cfg);
       setLlmCfg(llm);
-      if (llm?.setup) setLlmInstall(llm.setup);
       if (llm?.hf_llm_model) setHfModelInput(llm.hf_llm_model);
     } finally {
       setLoadingModels(false);
@@ -108,8 +104,8 @@ export default function SettingsPage() {
       setLlmCfg(updated);
       setHfTokenInput("");
       setHealth(await fetchBackboneHealth());
-      if (updated.available) {
-        toast.success(`Clinical Note AI ready (${updated.active_provider === "huggingface" ? "Hugging Face" : "Ollama"})`);
+      if (updated.available && updated.model_present) {
+        toast.success(`Clinical Note AI ready (${updated.active_model ?? (updated.active_provider === "huggingface" ? "Hugging Face" : "Ollama")})`);
       } else {
         toast.warning("Clinical Note AI updated", {
           description: updated.error ?? "Provider is currently unreachable.",
@@ -128,34 +124,25 @@ export default function SettingsPage() {
     }
   }, [activeTab, health, loadingModels, loadModels]);
 
-  const isLlmInstalling = Boolean(llmInstall?.running);
-  useEffect(() => {
-    if (!isLlmInstalling) return;
-    const timer = window.setInterval(async () => {
-      const st = await fetchLocalLlmInstallStatus();
-      if (!st) return;
-      setLlmInstall(st.setup);
-      if (!st.setup.running) {
-        if (st.setup.ready) {
-          toast.success("Local Meditron3-8B is ready (free & offline)");
-        } else if (st.setup.error) {
-          toast.error("Local Meditron setup failed", { description: st.setup.error });
-        }
-        void loadModels();
-      }
-    }, 2000);
-    return () => window.clearInterval(timer);
-  }, [isLlmInstalling, loadModels]);
-
-  const handleInstallLocalLlm = async () => {
+  const handleVerifyMeditron = async () => {
+    setVerifyingLlm(true);
     try {
-      const res = await triggerLocalLlmInstall();
-      setLlmInstall(res.setup);
-      toast.info("Setting up free local Meditron3-8B...", {
-        description: res.setup.message,
-      });
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not start local Meditron setup");
+      const cfg = await fetchLlmConfig();
+      if (!cfg) {
+        toast.error("Could not reach KneeXpert backend to verify Meditron.");
+        return;
+      }
+      setLlmCfg(cfg);
+      setHealth(await fetchBackboneHealth());
+      if (cfg.available && cfg.model_present) {
+        toast.success(`Meditron verified (${cfg.active_model ?? "meditron3-8b"})`);
+      } else {
+        toast.warning("Meditron not detected yet", {
+          description: cfg.error ?? "Ensure Ollama is running and Meditron3-8B is installed.",
+        });
+      }
+    } finally {
+      setVerifyingLlm(false);
     }
   };
 
@@ -512,19 +499,21 @@ export default function SettingsPage() {
                           {llmCfg && (
                             <span
                               className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${
-                                llmCfg.available ? "bg-success/10 text-success" : "bg-warning/10 text-warning"
+                                llmCfg.available && llmCfg.model_present
+                                  ? "bg-success/10 text-success"
+                                  : "bg-warning/10 text-warning"
                               }`}
                             >
-                              {llmCfg.available
+                              {llmCfg.available && llmCfg.model_present
                                 ? llmCfg.active_provider === "huggingface"
-                                  ? "Hugging Face Ready"
-                                  : "Ollama Ready"
-                                : "Offline / Setup Needed"}
+                                  ? `Hugging Face Ready (${llmCfg.active_model ?? llmCfg.hf_llm_model})`
+                                  : `Meditron Ready (${llmCfg.active_model ?? "meditron3-8b"})`
+                                : "Not Detected"}
                             </span>
                           )}
                         </div>
                         <p className="text-xs text-muted-foreground mt-0.5">
-                          Use Hugging Face Inference (lightweight, 0 GB download) or local Ollama (`meditron3-8b`).
+                          Install local Ollama + Meditron3-8B (free &amp; offline) or use Hugging Face Inference.
                         </p>
                       </div>
                       <div className="flex items-center gap-1 bg-muted p-0.5 rounded-lg">
@@ -551,19 +540,45 @@ export default function SettingsPage() {
                       </div>
                     </div>
 
-                    {(llmCfg?.llm_provider ?? "ollama") !== "huggingface" && !(llmCfg?.available && llmCfg?.model_present) && (
-                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                        <span className="text-xs text-muted-foreground">
-                          {isLlmInstalling ? llmInstall?.message : (llmInstall?.error ?? llmCfg?.error ?? "Local Meditron3-8B is not started or installed yet.")}
-                        </span>
-                        <button
-                          disabled={isLlmInstalling || !health}
-                          onClick={() => void handleInstallLocalLlm()}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 disabled:opacity-50"
-                        >
-                          {isLlmInstalling ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
-                          {isLlmInstalling ? "Setting up..." : "Start / Install Local Meditron"}
-                        </button>
+                    {(llmCfg?.llm_provider ?? "ollama") !== "huggingface" && (
+                      <div className="rounded-md bg-muted/40 border p-2.5 space-y-2 text-xs">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-muted-foreground">
+                            {llmCfg?.available && llmCfg?.model_present
+                              ? `Connected to Ollama · active model: ${llmCfg.active_model ?? "meditron3-8b"}`
+                              : (llmCfg?.error ?? "Install Ollama and Meditron3-8B, then click Verify Meditron.")}
+                          </span>
+                          <button
+                            disabled={verifyingLlm || !health}
+                            onClick={() => void handleVerifyMeditron()}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 disabled:opacity-50"
+                          >
+                            {verifyingLlm ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+                            {verifyingLlm ? "Verifying..." : "Verify Meditron"}
+                          </button>
+                        </div>
+                        {!(llmCfg?.available && llmCfg?.model_present) && (
+                          <ol className="list-decimal list-inside space-y-1 text-[11px] text-muted-foreground">
+                            <li>
+                              Download and open{" "}
+                              <a href="https://ollama.com/download" target="_blank" rel="noreferrer" className="text-primary underline">
+                                Ollama (ollama.com/download)
+                              </a>
+                            </li>
+                            <li>
+                              Install{" "}
+                              <a href="https://huggingface.co/mradermacher/Meditron3-8B-GGUF" target="_blank" rel="noreferrer" className="text-primary underline">
+                                Meditron3-8B GGUF
+                              </a>{" "}
+                              from terminal:
+                              <pre className="mt-1 p-1.5 rounded bg-background border text-[10px] text-foreground overflow-x-auto">
+{`ollama pull hf.co/mradermacher/Meditron3-8B-GGUF:Q4_K_M
+ollama create meditron3-8b -f backend/rag/Modelfile.meditron3`}
+                              </pre>
+                            </li>
+                            <li>Click <span className="font-medium text-foreground">Verify Meditron</span> to confirm detection.</li>
+                          </ol>
+                        )}
                       </div>
                     )}
 

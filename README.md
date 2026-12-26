@@ -63,8 +63,7 @@ KneeXpert/
 │   └── upload_models_hf.sh
 ├── test-data/                             # Ready-to-use sample scans for X-ray & MRI testing
 │   ├── grade-0.png ... grade-4.png        # 5 sample knee X-rays covering KL Grades 0–4
-│   ├── Effusion.nii.gz                    # Sample 3D knee MRI volume (pre-loaded sample)
-│   └── Cartilage_Lesion.nii.gz            # Sample 3D knee MRI volume
+│   └── Effusion.nii.gz                    # Sample 3D knee MRI volume (pre-loaded sample)
 ├── docker-compose.yml                     # Runs backend (9000), frontend (8080), optional ollama
 └── README.md
 ```
@@ -117,15 +116,12 @@ Prefer running in containers (or launching the Web version at `http://localhost:
 
 ## How to Use the Application (Testing Guide)
 
-All ready-to-use test images and 3D MRI volumes are bundled in the **`test-data/`** folder at the root of the project:
+All ready-to-use test images and 3D MRI data are bundled in the **`test-data/`** folder at the root of the project:
 
 | Sample File (`test-data/`) | Modality | How to Test in Diagnostics | Expected Result |
 | --- | --- | --- | --- |
 | `grade-0.png` … `grade-4.png` | X-Ray (2D PNG) | **Diagnostics → X-Ray tab** → drag & drop or click to upload | Predicted **KL Grade 0–4**, confidence score, Grad-CAM heatmap, and per-model breakdown |
-| `Effusion.nii.gz` *(compact 224×224 NIfTI, 8.1 MB)* | MRI (3D volume) | **Diagnostics → MRI tab** → click **Use pre-loaded sample (Effusion.nii.gz)** (or upload the file directly) | MACS-Net artifact-free views + DeiT-S multi-label findings (**KL Grade 3**, meniscal tear & cartilage lesions) |
-| `Cartilage_Lesion.nii.gz` *(compact 224×224 NIfTI, 7.7 MB)* | MRI (3D volume) | **Diagnostics → MRI tab** → drag & drop or click to upload | MACS-Net artifact-free views + DeiT-S multi-label findings (**KL Grade 2**, cartilage lesions & effusion) |
-
-> **Note:** Both MRI test volumes in `test-data/` are pre-compressed to full-depth `224×224` `uint8` NIfTI volumes to keep the submission archive lightweight (~20 MB total) while preserving full 3D slice coverage and pipeline predictions.
+| `Effusion.nii.gz` | MRI (3D NIfTI volume) | **Diagnostics → MRI tab** → click **Use pre-loaded sample (Effusion.nii.gz)** (or upload the file directly) | MACS-Net artifact-free views (`Raw` / `Cleaned` / `Artifact` / `Grad-CAM`) + DeiT-S multi-label SKM-TEA findings |
 
 ### 1. Sign In or Start Immediately
 - Launch KneeXpert via `KneeXpert.app` / `KneeXpert.bat` / `KneeXpert.sh` (opens `http://localhost:9000/?mode=desktop`).
@@ -139,15 +135,32 @@ All ready-to-use test images and 3D MRI volumes are bundled in the **`test-data/
 4. Inspect the predicted **KL Grade (0–4)**, confidence gauge, **Grad-CAM heatmap** toggle, and per-model breakdown (click any row to compare model heatmaps).
 5. Click **Agree** (or **Override** with clinical notes) to save the diagnosis and Grad-CAM overlays to the patient's report and update the **Dashboard** KPIs live.
 
-### 3. Test the MRI Pipeline (`test-data/Effusion.nii.gz` & `Cartilage_Lesion.nii.gz`)
+### 3. Test the MRI Pipeline (`test-data/Effusion.nii.gz`)
 1. In **Diagnostics**, switch to the **MRI** tab.
-2. Either upload `test-data/Effusion.nii.gz` or `test-data/Cartilage_Lesion.nii.gz`, **or** click **Use pre-loaded sample (Effusion.nii.gz)** to run directly from `test-data/Effusion.nii.gz` without re-uploading.
+2. Click **Use pre-loaded sample (Effusion.nii.gz)** to run directly from `test-data/Effusion.nii.gz` without re-uploading, **or** upload `test-data/Effusion.nii.gz` manually.
 3. Click **Review & confirm input** → **Confirm & run analysis**.
 4. Inspect the **MACS-Net** artifact-free reconstruction views (`Raw` / `Cleaned` / `Artifact` / `Grad-CAM`), slice gallery, **DeiT-S** multi-label SKM-TEA findings, and mapped KL grade.
 
-### 4. Generate Clinical Notes (RAG + Local Meditron)
-- Inside the diagnosis results, the **Clinical Note AI** panel shows live status for local Ollama (`meditron3-8b`).
-- If local Meditron is not running yet, click **Start / Install Local Meditron** directly in Diagnostics or under **Settings → System → Clinical Note AI**.
+### 4. Install & Verify Meditron3-8B for Clinical Notes (Optional, Free & Local)
+Clinical notes are grounded in the bundled literature corpus and generated locally using **Meditron3-8B** via **Ollama**. Because the model is ~4.9 GB, install it directly with Ollama and verify inside KneeXpert:
+
+1. **Install Ollama** from the official download page: [https://ollama.com/download](https://ollama.com/download), then open the Ollama app (or run `ollama serve` so it listens on `http://localhost:11434`).
+2. **Pull Meditron3-8B** from Hugging Face ([`mradermacher/Meditron3-8B-GGUF`](https://huggingface.co/mradermacher/Meditron3-8B-GGUF)) and register the KneeXpert clinical chat template from the root `KneeXpert/` folder:
+   ```bash
+   ollama pull hf.co/mradermacher/Meditron3-8B-GGUF:Q4_K_M
+   ollama create meditron3-8b -f backend/rag/Modelfile.meditron3
+   ```
+3. **Verify in terminal**:
+   ```bash
+   ollama list
+   # Expected: meditron3-8b (or hf.co/mradermacher/Meditron3-8B-GGUF:Q4_K_M)
+   curl -s http://localhost:11434/api/tags
+   ```
+4. **Verify inside KneeXpert**:
+   - In **Diagnostics** (the **Clinical Note AI** banner) or **Settings → System → Clinical Note AI**, click **Verify Meditron**.
+   - Once detected, the badge turns green showing the active model name (`meditron3-8b`), and clinical note generation runs automatically.
+   - *(Note: if you only ran `ollama pull hf.co/mradermacher/Meditron3-8B-GGUF:Q4_K_M` or `ollama pull meditron` without `ollama create`, KneeXpert still auto-detects and uses your installed Meditron model; running `ollama create meditron3-8b -f backend/rag/Modelfile.meditron3` is still recommended for the exact Llama-3.1 stop tokens and 8192 context window.)*
+   - **Manual fallback (no LLM required):** If Meditron is not installed or unreachable, click **Write manual feedback** inside the Clinical Interpretation panel to record your own clinical assessment and next steps directly into the patient's report and PDF export.
 
 ### 5. Switch to 100% Offline Local Models (Desktop Only)
 1. Open **Settings → System → Model Storage** and switch from **Hugging Face** to **Local Models**.
@@ -162,7 +175,7 @@ All ready-to-use test images and 3D MRI volumes are bundled in the **`test-data/
 
 ## Model Strategy: Desktop vs Web
 
-All 15 checkpoints (13 X-ray + 2 MRI) are hosted publicly on Hugging Face (**`qchau/kneexpert-models`**) so the submission archive stays compact (~20 MB including `test-data/`, instead of ~3.7 GB).
+All 15 checkpoints (13 X-ray + 2 MRI) are hosted publicly on Hugging Face (**`qchau/kneexpert-models`**) so the repository does not bundle ~3.7 GB of model weights.
 
 | Version | Default Model Source | Switching to Local Models |
 | --- | --- | --- |
@@ -173,9 +186,9 @@ All 15 checkpoints (13 X-ray + 2 MRI) are hosted publicly on Hugging Face (**`qc
 Patient records, confirmed diagnoses, Grad-CAM overlays, clinical notes, and runtime settings are persisted locally in **SQLite** (`backend/data/kneexpert.db`, mounted in Docker at `./backend/data:/app/data`), avoiding browser `localStorage` size limits while keeping zero external database servers to manage.
 
 ### Clinical Note AI (Free Local Meditron vs Hugging Face)
-Clinical note generation defaults to **free local Ollama (`meditron3-8b`)** with live status and one-click setup inside both the Diagnostics workspace and **Settings → System → Clinical Note AI**:
-- **Local Meditron (Free)** *(default)*: runs `meditron3-8b` locally via Ollama (100% free & offline once installed). Click **Start / Install Local Meditron** in Diagnostics or Settings if not yet running.
-- **Auto**: uses local Ollama (`meditron3-8b`) when running, falling back to Hugging Face Inference if an HF token is configured.
+Clinical note generation defaults to **free local Ollama (`meditron3-8b`)** with live detection and verification inside both **Diagnostics** and **Settings → System → Clinical Note AI**:
+- **Local Meditron (Free)** *(default)*: uses your local Ollama Meditron installation (100% free & offline; auto-detects `meditron3-8b`, `hf.co/mradermacher/Meditron3-8B-GGUF:Q4_K_M`, or other installed Meditron builds). See **Step 4** above to install and click **Verify Meditron** to confirm.
+- **Auto**: uses local Ollama when Meditron is detected, falling back to Hugging Face Inference if an HF token is configured.
 - **Hugging Face**: calls `https://router.huggingface.co/v1/chat/completions` (defaults to `meta-llama/Llama-3.1-8B-Instruct`, editable in Settings; requires an HF token with Inference Providers credits enabled).
 
 ---
@@ -217,7 +230,7 @@ npm run dev                       # Serves on http://localhost:8080
 
 - **Included test imaging (`test-data/`)**:
   - X-ray scans: `grade-0.png`, `grade-1.png`, `grade-2.png`, `grade-3.png`, `grade-4.png` (KL Grades 0–4)
-  - 3D MRI volumes: `Effusion.nii.gz` (also wired to the one-click **Use pre-loaded sample** button) and `Cartilage_Lesion.nii.gz`
+  - 3D MRI volume: `Effusion.nii.gz` (original full-resolution volume, also wired to the one-click **Use pre-loaded sample** button)
 - **Seeded patients**: 24 dynamic patient records (KL grades 0–4, pending cases, overrides, dual-modality fusion, and signed clinical notes) live in `frontend/src/data/mockPatients.json` and sync into SQLite on first launch. Regenerate or validate with:
   ```bash
   cd frontend

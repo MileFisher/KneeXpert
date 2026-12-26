@@ -8,6 +8,7 @@ Ready-to-use multi-platform desktop apps running as a **single local Python proc
 
 ## Prerequisite
 - **Python 3.11+** (only used once on first launch to create `backend/.venv` and install packages; subsequent launches start offline in ~2 seconds).
+- **Optional — Clinical Notes (Meditron3-8B)**: install [Ollama](https://ollama.com/download), pull [`hf.co/mradermacher/Meditron3-8B-GGUF:Q4_K_M`](https://huggingface.co/mradermacher/Meditron3-8B-GGUF), run `ollama create meditron3-8b -f backend/rag/Modelfile.meditron3`, and click **Verify Meditron** inside KneeXpert.
 
 ## Setup & Launch by OS
 Run the interactive setup CLI first if you want to choose an installation folder and install an Applications/Desktop shortcut (`./scripts/setup.sh` on macOS/Linux, `scripts\setup.bat` on Windows). Or launch directly:

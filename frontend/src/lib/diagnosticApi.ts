@@ -553,45 +553,17 @@ export async function savePatientToDb<T extends { id: string }>(patient: T): Pro
 
 export type LlmProviderMode = "auto" | "huggingface" | "ollama";
 
-export type LlmInstallState = {
-  running: boolean;
-  stage: string;
-  message: string;
-  ready: boolean;
-  error: string | null;
-};
-
 export type LlmConfigResponse = {
   llm_provider: LlmProviderMode;
   active_provider: "huggingface" | "ollama" | null;
+  active_model?: string | null;
+  installed_models?: string[];
   hf_llm_model: string;
   hf_token_configured: boolean;
   available: boolean;
   model_present: boolean;
   error: string | null;
-  setup?: LlmInstallState;
 };
-
-export async function triggerLocalLlmInstall(): Promise<{ setup: LlmInstallState }> {
-  const res = await fetch(`${API_BASE}/api/llm/install`, { method: "POST" });
-  if (!res.ok) throw new Error("Could not start local Meditron setup.");
-  return res.json() as Promise<{ setup: LlmInstallState }>;
-}
-
-export async function fetchLocalLlmInstallStatus(): Promise<{
-  setup: LlmInstallState;
-  available: boolean;
-  model_present: boolean;
-  error: string | null;
-} | null> {
-  try {
-    const res = await fetch(`${API_BASE}/api/llm/install/status`);
-    if (!res.ok) return null;
-    return res.json();
-  } catch {
-    return null;
-  }
-}
 
 export async function fetchLlmConfig(): Promise<LlmConfigResponse | null> {
   try {

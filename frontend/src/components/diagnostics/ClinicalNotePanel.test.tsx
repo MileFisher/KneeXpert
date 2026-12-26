@@ -168,6 +168,29 @@ describe("ClinicalNotePanel", () => {
       });
       expect(screen.getByText(/not reachable/i)).toBeInTheDocument();
     });
+
+    it("lets the clinician write and save manual feedback when AI note is unavailable", () => {
+      const onManualSave = vi.fn();
+      renderPanel({
+        state: {
+          kind: "ready",
+          response: { ...BASE, fallback_reason: "llm_unavailable" },
+        },
+        onManualSave,
+      });
+      fireEvent.click(screen.getByRole("button", { name: /Write manual feedback/i }));
+      fireEvent.change(screen.getByLabelText("Manual clinical feedback"), {
+        target: { value: "Moderate medial joint space narrowing consistent with KL 3." },
+      });
+      fireEvent.change(screen.getByLabelText("Manual next steps"), {
+        target: { value: "- Start physiotherapy\n- Re-evaluate in 6 months" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: /Save clinician note/i }));
+      expect(onManualSave).toHaveBeenCalledWith(
+        "Moderate medial joint space narrowing consistent with KL 3.",
+        ["Start physiotherapy", "Re-evaluate in 6 months"],
+      );
+    });
   });
 
   describe("sign-off", () => {

@@ -130,10 +130,6 @@ export function noteModalityLabel(modality: SignedClinicalNote["modality"]): str
 }
 
 export function noteAttributionLine(note: SignedClinicalNote): string {
-  const model = note.generatedBy ?? "an AI model";
-  if (!note.reviewedBy) {
-    return `AI-assisted (${model}) — not reviewed by a clinician.`;
-  }
   const when = note.reviewedAt
     ? new Date(note.reviewedAt).toLocaleDateString("en-GB", {
         year: "numeric",
@@ -141,5 +137,12 @@ export function noteAttributionLine(note: SignedClinicalNote): string {
         day: "numeric",
       })
     : "an unrecorded date";
+  if (note.generatedBy === "manual") {
+    return `Written by ${note.reviewedBy ?? "clinician"} on ${when} (manual clinical note).`;
+  }
+  const model = note.generatedBy ?? "an AI model";
+  if (!note.reviewedBy) {
+    return `AI-assisted (${model}) — not reviewed by a clinician.`;
+  }
   return `AI-assisted (${model}), reviewed by ${note.reviewedBy} on ${when}.`;
 }

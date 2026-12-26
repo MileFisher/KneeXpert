@@ -27,7 +27,7 @@ export function PatientDetailPanel({ patient, onClose }: PatientDetailPanelProps
       animate={{ x: 0, opacity: 1 }}
       exit={{ x: 100, opacity: 0 }}
       transition={{ duration: 0.2, ease: [0.25, 0.1, 0.25, 1] }}
-      className="w-[380px] border-l bg-background h-screen overflow-auto flex-shrink-0"
+      className="w-[380px] border-l bg-background sticky top-0 h-screen max-h-full overflow-y-auto flex-shrink-0"
     >
       <div className="p-5 space-y-5">
         {/* Header */}

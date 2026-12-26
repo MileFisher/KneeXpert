@@ -65,10 +65,13 @@ type Props = {
   /** Verdict already recorded for this modality, if any. */
   status: NoteReviewStatus | null;
   reviewedText?: string;
+  savedNextSteps?: string[];
+  isManualNote?: boolean;
   onAccept: () => void;
   onEdit: (text: string) => void;
   onReject: (reason: string) => void;
   onRegenerate: () => void;
+  onManualSave?: (text: string, nextSteps: string[]) => void;
 };
 
 const FALLBACK_COPY: Record<ClinicalNoteFallbackReason, string> = {
@@ -401,12 +404,18 @@ export function ClinicalNotePanel({
   state,
   status,
   reviewedText,
+  savedNextSteps,
+  isManualNote = false,
   onAccept,
   onEdit,
   onReject,
   onRegenerate,
+  onManualSave,
 }: Props) {
   const [draft, setDraft] = useState<string | null>(null);
+  const [manualOpen, setManualOpen] = useState(false);
+  const [manualText, setManualText] = useState("");
+  const [manualSteps, setManualSteps] = useState("");
   const [rejecting, setRejecting] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
   const [showEvidence, setShowEvidence] = useState(false);
@@ -414,8 +423,26 @@ export function ClinicalNotePanel({
 
   const response = state.kind === "ready" ? state.response : null;
   const note = response?.clinical_note ?? null;
+  const aiUnavailable = state.kind === "error" || (state.kind === "ready" && !note);
   const band = response ? noteGroundingBand(response) : "unknown";
   const signedOff = status === "accepted" || status === "edited";
+
+  const openManualComposer = () => {
+    setManualText(isManualNote && reviewedText ? reviewedText : "");
+    setManualSteps(isManualNote && savedNextSteps?.length ? savedNextSteps.join("\n") : "");
+    setManualOpen(true);
+  };
+
+  const submitManualNote = () => {
+    const cleaned = manualText.trim();
+    if (!cleaned || !onManualSave) return;
+    const steps = manualSteps
+      .split("\n")
+      .map(s => s.replace(/^[-•*]\s*/, "").trim())
+      .filter(Boolean);
+    onManualSave(cleaned, steps);
+    setManualOpen(false);
+  };
 
   const passageNumber = (passageId: string | null | undefined) => {
     if (!passageId || !response) return null;
@@ -446,7 +473,11 @@ export function ClinicalNotePanel({
           )}
           {signedOff && (
             <span className="text-[10px] px-1.5 py-0.5 rounded bg-success/10 text-success font-medium">
-              {status === "edited" ? "EDITED & SIGNED OFF" : "SIGNED OFF"}
+              {isManualNote
+                ? "CLINICIAN NOTE"
+                : status === "edited"
+                  ? "EDITED & SIGNED OFF"
+                  : "SIGNED OFF"}
             </span>
           )}
           {status === "rejected" && (
@@ -548,6 +579,109 @@ export function ClinicalNotePanel({
             </Button>
           </div>
         </NoteAlert>
+      )}
+
+      {/* Manual clinician fallback when the AI note cannot be generated */}
+      {aiUnavailable && onManualSave && (
+        <div className="mt-3 pt-3 border-t space-y-2.5" data-testid="clinical-note-manual">
+          {!manualOpen && isManualNote && reviewedText?.trim() ? (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-medium text-foreground">
+                  Manual Clinician Feedback (Saved to Report)
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={openManualComposer}
+                  className="text-xs h-7"
+                >
+                  <Pencil className="w-3 h-3 mr-1" aria-hidden="true" /> Edit note
+                </Button>
+              </div>
+              <p className="p-3 rounded-lg border bg-card/60 text-xs sm:text-[13px] leading-relaxed whitespace-pre-wrap">
+                {reviewedText}
+              </p>
+              {savedNextSteps && savedNextSteps.length > 0 && (
+                <div className="p-2.5 rounded-lg border bg-muted/20 space-y-1">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    Recommended Next Steps
+                  </p>
+                  <ul className="list-disc list-inside text-xs text-foreground/90 space-y-0.5">
+                    {savedNextSteps.map((step, i) => (
+                      <li key={i}>{step}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          ) : !manualOpen ? (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-muted-foreground">
+                Prefer to record your own clinical interpretation for this report?
+              </p>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={openManualComposer}
+                className="text-xs h-7"
+              >
+                <Pencil className="w-3 h-3 mr-1.5" aria-hidden="true" /> Write manual feedback
+              </Button>
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              <div>
+                <label className="text-[11px] font-medium text-foreground block mb-1">
+                  Clinical Assessment &amp; Feedback
+                </label>
+                <Textarea
+                  value={manualText}
+                  onChange={e => setManualText(e.target.value)}
+                  rows={4}
+                  aria-label="Manual clinical feedback"
+                  placeholder="Enter your clinical interpretation, imaging findings, and correlation with patient symptoms..."
+                  className="text-xs sm:text-sm leading-relaxed"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-medium text-muted-foreground block mb-1">
+                  Recommended Next Steps (optional, one per line)
+                </label>
+                <Textarea
+                  value={manualSteps}
+                  onChange={e => setManualSteps(e.target.value)}
+                  rows={2}
+                  aria-label="Manual next steps"
+                  placeholder="e.g. Weight-bearing physiotherapy referral&#10;Follow-up radiograph in 6 months"
+                  className="text-xs leading-relaxed"
+                />
+              </div>
+              <div className="flex items-center justify-end gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setManualOpen(false)}
+                  className="text-xs h-7"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={!manualText.trim()}
+                  onClick={submitManualNote}
+                  className="text-xs h-7"
+                >
+                  <Check className="w-3 h-3 mr-1" aria-hidden="true" /> Save clinician note
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
       )}
 
       {state.kind === "ready" && note && (() => {

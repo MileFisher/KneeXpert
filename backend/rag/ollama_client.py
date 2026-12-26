@@ -8,11 +8,6 @@ lightweight machines do not need to download a 4.9 GB GGUF model locally.
 from __future__ import annotations
 
 import os
-import shutil
-import subprocess
-import threading
-import time
-from pathlib import Path
 from typing import Any
 
 import httpx
@@ -26,7 +21,6 @@ from rag.config import (
     OLLAMA_NUM_CTX,
     OLLAMA_NUM_PREDICT,
     OLLAMA_TIMEOUT_S,
-    RAG_ROOT,
 )
 from shared.local_db import get_setting, set_setting
 
@@ -34,16 +28,7 @@ VALID_LLM_PROVIDERS = ("ollama", "auto", "huggingface")
 DEFAULT_HF_LLM_MODEL = os.getenv("HF_LLM_MODEL", "meta-llama/Llama-3.1-8B-Instruct").strip()
 DEFAULT_HF_LLM_BASE_URL = os.getenv("HF_LLM_BASE_URL", "https://router.huggingface.co/v1").strip().rstrip("/")
 MEDITRON_GGUF_REF = "hf.co/mradermacher/Meditron3-8B-GGUF:Q4_K_M"
-MEDITRON_MODELFILE = RAG_ROOT / "Modelfile.meditron3"
-
-_ollama_setup_lock = threading.Lock()
-_ollama_setup_state: dict[str, Any] = {
-    "running": False,
-    "stage": "idle",
-    "message": "",
-    "ready": False,
-    "error": None,
-}
+MEDITRON_STOP_TOKENS = ["<|eot_id|>", "<|end_of_text|>", "<|start_header_id|>"]
 
 
 class OllamaUnavailable(RuntimeError):
@@ -109,145 +94,51 @@ def _timeout(total_s: float) -> httpx.Timeout:
     return httpx.Timeout(total_s, connect=HTTP_CONNECT_TIMEOUT_S)
 
 
-def ollama_reachable(timeout_s: float = LLM_PROBE_TIMEOUT_S) -> bool:
-    """Whether the configured Ollama host answers."""
+def list_ollama_models(timeout_s: float = LLM_PROBE_TIMEOUT_S) -> list[str] | None:
+    """Return installed Ollama model names, or None if Ollama is unreachable."""
     try:
         with httpx.Client(timeout=_timeout(timeout_s)) as client:
             response = client.get(f"{OLLAMA_BASE_URL}/api/tags")
             response.raise_for_status()
-        return True
-    except httpx.HTTPError:
-        return False
+            payload = response.json()
+        return [str(m.get("name", "")) for m in payload.get("models", []) if m.get("name")]
+    except (httpx.HTTPError, ValueError, KeyError):
+        return None
 
 
-def get_ollama_setup_status() -> dict[str, Any]:
-    with _ollama_setup_lock:
-        return dict(_ollama_setup_state)
+def find_installed_meditron_model(
+    names: list[str],
+    preferred: str = OLLAMA_MODEL,
+) -> str | None:
+    """Match the configured Meditron model, or fall back to another installed Meditron build."""
+    for name in names:
+        if name == preferred or name.startswith(f"{preferred}:"):
+            return name
+    gguf_lower = MEDITRON_GGUF_REF.lower()
+    for name in names:
+        if name.lower() == gguf_lower or "meditron3" in name.lower():
+            return name
+    for name in names:
+        if "meditron" in name.lower():
+            return name
+    return None
 
 
-def _ollama_has_model(model_name: str = OLLAMA_MODEL) -> bool:
-    try:
-        with httpx.Client(timeout=_timeout(LLM_PROBE_TIMEOUT_S)) as client:
-            r = client.get(f"{OLLAMA_BASE_URL}/api/tags")
-            r.raise_for_status()
-            models = r.json().get("models", [])
-        return any(
-            (m.get("name") or "") == model_name or (m.get("name") or "").startswith(f"{model_name}:")
-            for m in models
-        )
-    except Exception:
-        return False
+def resolve_ollama_model(
+    preferred: str = OLLAMA_MODEL,
+    timeout_s: float = LLM_PROBE_TIMEOUT_S,
+) -> str:
+    names = list_ollama_models(timeout_s=timeout_s)
+    if names:
+        found = find_installed_meditron_model(names, preferred)
+        if found:
+            return found
+    return preferred
 
 
-def _ollama_setup_worker() -> None:
-    def _set(stage: str, message: str, *, running: bool = True, ready: bool = False, error: str | None = None) -> None:
-        with _ollama_setup_lock:
-            _ollama_setup_state.update({
-                "running": running,
-                "stage": stage,
-                "message": message,
-                "ready": ready,
-                "error": error,
-            })
-
-    ollama_bin = shutil.which("ollama")
-    if not ollama_bin:
-        _set(
-            "missing_ollama",
-            "Ollama is not installed on this machine.",
-            running=False,
-            ready=False,
-            error="Install free Ollama from https://ollama.com/download, then click Setup Local Meditron again.",
-        )
-        return
-
-    try:
-        if not ollama_reachable():
-            _set("starting_server", "Starting local Ollama service...")
-            subprocess.Popen(
-                [ollama_bin, "serve"],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                start_new_session=True,
-            )
-            started = False
-            for _ in range(15):
-                time.sleep(1)
-                if ollama_reachable():
-                    started = True
-                    break
-            if not started:
-                _set(
-                    "failed",
-                    "Could not start local Ollama service.",
-                    running=False,
-                    error="Please open the Ollama app (or run 'ollama serve') and try again.",
-                )
-                return
-
-        if not _ollama_has_model(OLLAMA_MODEL):
-            _set("pulling_model", "Downloading free Meditron3-8B model (~4.9 GB, one-time)...")
-            pull = subprocess.run(
-                [ollama_bin, "pull", MEDITRON_GGUF_REF],
-                capture_output=True,
-                text=True,
-                timeout=3600,
-            )
-            if pull.returncode != 0:
-                _set(
-                    "failed",
-                    "Could not download Meditron3-8B.",
-                    running=False,
-                    error="Check your internet connection for the one-time Meditron3-8B download and try again.",
-                )
-                return
-
-            _set("creating_model", "Registering meditron3-8b clinical template...")
-            create = subprocess.run(
-                [ollama_bin, "create", OLLAMA_MODEL, "-f", str(MEDITRON_MODELFILE)],
-                capture_output=True,
-                text=True,
-                timeout=300,
-            )
-            if create.returncode != 0:
-                _set(
-                    "failed",
-                    "Could not register meditron3-8b.",
-                    running=False,
-                    error="Model registration failed. Please retry or check Ollama status.",
-                )
-                return
-
-        set_llm_provider("ollama")
-        from rag.status import invalidate_probe_cache
-
-        invalidate_probe_cache()
-        _set("ready", "Local Meditron3-8B is ready (free & offline).", running=False, ready=True)
-    except Exception as exc:
-        print(f"[rag] local ollama setup error: {exc}")
-        _set(
-            "failed",
-            "Local Meditron setup could not be completed.",
-            running=False,
-            error="Ensure Ollama is installed and try again.",
-        )
-
-
-def start_ollama_setup() -> dict[str, Any]:
-    with _ollama_setup_lock:
-        if _ollama_setup_state["running"]:
-            return dict(_ollama_setup_state)
-        _ollama_setup_state.update({
-            "running": True,
-            "stage": "starting",
-            "message": "Checking local Ollama and Meditron3-8B...",
-            "ready": False,
-            "error": None,
-        })
-        snapshot = dict(_ollama_setup_state)
-
-    threading.Thread(target=_ollama_setup_worker, daemon=True).start()
-    return snapshot
+def ollama_reachable(timeout_s: float = LLM_PROBE_TIMEOUT_S) -> bool:
+    """Whether the configured Ollama host answers."""
+    return list_ollama_models(timeout_s=timeout_s) is not None
 
 
 def resolve_active_backend(timeout_s: float = LLM_PROBE_TIMEOUT_S) -> str:
@@ -257,8 +148,9 @@ def resolve_active_backend(timeout_s: float = LLM_PROBE_TIMEOUT_S) -> str:
         return "huggingface"
     if pref == "ollama":
         return "ollama"
-    # auto: prefer local Ollama when reachable; fall back to Hugging Face when a token exists.
-    if ollama_reachable(timeout_s=timeout_s):
+    # auto: prefer local Ollama when a Meditron model is installed; fall back to HF if token exists.
+    names = list_ollama_models(timeout_s=timeout_s)
+    if names is not None and find_installed_meditron_model(names) is not None:
         return "ollama"
     if get_hf_token():
         return "huggingface"
@@ -268,7 +160,7 @@ def resolve_active_backend(timeout_s: float = LLM_PROBE_TIMEOUT_S) -> str:
 def active_provider_label() -> str:
     if resolve_active_backend() == "huggingface":
         return f"{get_hf_llm_model()} via Hugging Face"
-    return f"{OLLAMA_MODEL} via Ollama"
+    return f"{resolve_ollama_model()} via Ollama"
 
 
 def is_available(timeout_s: float = LLM_PROBE_TIMEOUT_S) -> bool:
@@ -276,7 +168,8 @@ def is_available(timeout_s: float = LLM_PROBE_TIMEOUT_S) -> bool:
     backend = resolve_active_backend(timeout_s=timeout_s)
     if backend == "huggingface":
         return bool(get_hf_token())
-    return ollama_reachable(timeout_s=timeout_s)
+    names = list_ollama_models(timeout_s=timeout_s)
+    return names is not None and find_installed_meditron_model(names) is not None
 
 
 def _chat_huggingface(
@@ -355,8 +248,9 @@ def chat(
             timeout_s=timeout_s,
         )
 
+    effective_model = resolve_ollama_model(model) if model == OLLAMA_MODEL else model
     payload: dict[str, Any] = {
-        "model": model,
+        "model": effective_model,
         "messages": messages,
         "stream": False,
         "options": {
@@ -365,6 +259,7 @@ def chat(
             "num_ctx": num_ctx,
             "num_predict": num_predict,
             "repeat_penalty": 1.15,
+            "stop": MEDITRON_STOP_TOKENS,
         },
     }
     if json_schema is not None:

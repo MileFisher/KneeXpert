@@ -41,11 +41,9 @@ from rag.ollama_client import (
     get_hf_llm_model,
     get_hf_token,
     get_llm_provider,
-    get_ollama_setup_status,
     set_hf_llm_model,
     set_hf_token,
     set_llm_provider,
-    start_ollama_setup,
 )
 from rag.schemas import FeedbackGenerateRequest, FeedbackGenerateResponse
 from rag.service import CorpusNotIndexed, generate_clinical_note
@@ -132,12 +130,13 @@ async def get_llm_config():
     return {
         "llm_provider": get_llm_provider(),
         "active_provider": probe.get("provider"),
+        "active_model": probe.get("model"),
+        "installed_models": probe.get("models", []),
         "hf_llm_model": get_hf_llm_model(),
         "hf_token_configured": bool(get_hf_token()),
         "available": probe.get("available", False),
         "model_present": probe.get("model_present", False),
         "error": probe.get("error"),
-        "setup": get_ollama_setup_status(),
     }
 
 
@@ -158,29 +157,10 @@ async def update_llm_config(payload: LlmConfigUpdate):
     return {
         "llm_provider": get_llm_provider(),
         "active_provider": probe.get("provider"),
+        "active_model": probe.get("model"),
+        "installed_models": probe.get("models", []),
         "hf_llm_model": get_hf_llm_model(),
         "hf_token_configured": bool(get_hf_token()),
-        "available": probe.get("available", False),
-        "model_present": probe.get("model_present", False),
-        "error": probe.get("error"),
-        "setup": get_ollama_setup_status(),
-    }
-
-
-@app.post("/api/llm/install")
-async def install_local_llm():
-    state = start_ollama_setup()
-    return {"setup": state}
-
-
-@app.get("/api/llm/install/status")
-async def local_llm_install_status():
-    state = get_ollama_setup_status()
-    if not state.get("running"):
-        invalidate_probe_cache()
-    probe = await probe_llm(force=not state.get("running"))
-    return {
-        "setup": state,
         "available": probe.get("available", False),
         "model_present": probe.get("model_present", False),
         "error": probe.get("error"),
